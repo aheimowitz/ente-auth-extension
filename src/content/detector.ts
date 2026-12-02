@@ -256,15 +256,28 @@ const MASKED_DESTINATION_PATTERNS = [
  * The out-of-band hint in the string: a matching OOB_LABEL_PATTERNS phrase or a
  * masked destination. Null if there is none.
  */
-const findOobHint = (value: string | null): string | null => {
-    const phrase = findPattern(value, OOB_LABEL_PATTERNS);
-    if (phrase || !value) return phrase;
+const findOobHint = (value: string | null): string | null =>
+    findPattern(value, OOB_LABEL_PATTERNS) ?? findMaskedDestination(value);
+
+/** The first masked phone number or email address in the string, or null. */
+const findMaskedDestination = (value: string | null): string | null => {
+    if (!value) return null;
     for (const pattern of MASKED_DESTINATION_PATTERNS) {
         const match = value.match(pattern);
         if (match) return match[0].trim();
     }
     return null;
 };
+
+/** How many ancestor levels the out-of-band phrase scan covers. */
+const OOB_PHRASE_SCAN_DEPTH = 4;
+
+/**
+ * How many ancestor levels the masked-destination scan covers. Deeper than the
+ * phrase scan because a masked number is a precise signal, and pages often put
+ * "sent to ***-***-1234" beside the heading, several wrappers above the input.
+ */
+const MASKED_DESTINATION_SCAN_DEPTH = 8;
 
 /**
  * Label/placeholder patterns that suggest MFA input.
@@ -507,25 +520,67 @@ const getExclusionReason = (input: HTMLInputElement): string | null => {
     }
 
     // Walk up a few levels of ancestors looking for OOB hints in nearby text.
-    // Skipped when autocomplete="one-time-code" is set or the field names
-    // itself TOTP: both are explicit developer intent for an authenticator
-    // code, and the broad ancestor scan false-positives on legitimate TOTP
-    // forms that mention SMS or email anywhere in nearby boilerplate (backup
-    // options, help links, footer copy). Precise signals above still apply.
+    // When autocomplete="one-time-code" is set or the field names itself
+    // TOTP, only masked phone numbers and emails count: both attributes are
+    // explicit developer intent for an authenticator code, and the phrase
+    // scan false-positives on legitimate TOTP forms that mention SMS or email
+    // anywhere in nearby boilerplate (backup options, help links, footer
+    // copy). A masked destination is precise enough to still apply, and
+    // one-time-code is just as often set on SMS code fields (login.yahoo.com).
+    //
+    // Past OOB_PHRASE_SCAN_DEPTH, only a masked phone number or email counts,
+    // and the scan stops at the input's form so it doesn't reach masked card
+    // or account numbers elsewhere on the page.
     const namesTotp = /totp/i.test(`${input.name} ${input.id}`);
-    if (input.autocomplete !== "one-time-code" && !namesTotp) {
-        let oobAncestor: HTMLElement | null = input.parentElement;
-        for (let depth = 0; depth < 4 && oobAncestor && oobAncestor !== document.body; depth++) {
-            const nearby = foundOob(
-                `text ${depth + 1} level${depth ? "s" : ""} up`,
-                getProseText(oobAncestor, 500)
-            );
+    const skipPhraseScan = input.autocomplete === "one-time-code" || namesTotp;
+    let oobAncestor: HTMLElement | null = input.parentElement;
+    let reachedForm = false;
+    for (
+        let depth = 0;
+        depth < MASKED_DESTINATION_SCAN_DEPTH && oobAncestor && oobAncestor !== document.body;
+        depth++
+    ) {
+        const where = `text ${depth + 1} level${depth ? "s" : ""} up`;
+        if (depth < OOB_PHRASE_SCAN_DEPTH && !skipPhraseScan) {
+            const nearby = foundOob(where, getProseText(oobAncestor, 500));
             if (nearby) return nearby;
-            oobAncestor = oobAncestor.parentElement;
+        } else {
+            const masked = findMaskedDestination(getProseText(oobAncestor, 1000));
+            if (masked) return `${where} matched "${masked}"`;
         }
+        reachedForm ||= oobAncestor.tagName === "FORM";
+        if (reachedForm && depth + 1 >= OOB_PHRASE_SCAN_DEPTH) break;
+        oobAncestor = oobAncestor.parentElement;
+    }
+
+    // The form's intro often sits just above the form rather than inside it
+    // (login.yahoo.com: "we'll text you a code on (7**) ***-**92" precedes
+    // form#challenge-form). Check the form's preceding siblings for a masked
+    // destination, without reaching further up the page.
+    const form = input.closest("form");
+    if (form) {
+        const masked = findMaskedDestination(getTextBefore(form, 1000));
+        if (masked) return `text before the form matched "${masked}"`;
     }
 
     return null;
+};
+
+/**
+ * Up to maxChars of prose in the element siblings before el, nearest first.
+ */
+const getTextBefore = (el: Element, maxChars: number): string => {
+    let text = "";
+    for (
+        let sibling = el.previousElementSibling;
+        sibling && text.length < maxChars;
+        sibling = sibling.previousElementSibling
+    ) {
+        if (sibling instanceof HTMLElement && !sibling.matches(NON_PROSE_SELECTOR)) {
+            text = `${getProseText(sibling, maxChars)} ${text}`;
+        }
+    }
+    return text.slice(-maxChars);
 };
 
 /**
