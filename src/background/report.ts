@@ -6,7 +6,7 @@
 import type Browser from "webextension-polyfill";
 import { browser } from "@shared/browser";
 import { matchCodesToDomain, setCustomMappings } from "@shared/domain-matcher";
-import type { PageReport, ProblemReport } from "@shared/types";
+import type { PageReport, PageReportResponse, PageUnavailableReason, ProblemReport } from "@shared/types";
 import { getAuthState } from "./auth";
 import { customMappingsStorage, sessionStore, settingsStorage } from "./storage";
 import { getCodes } from "./sync";
@@ -34,20 +34,46 @@ const reportTargetFor = (source: ProblemReport["source"]): ReportTarget =>
           ? "prompt"
           : "none";
 
+// Extension stores, where browsers never run extension content scripts
+const STORE_HOSTS = ["chromewebstore.google.com", "addons.mozilla.org", "microsoftedge.microsoft.com"];
+
+/**
+ * True for pages no extension can script: browser and extension pages, the
+ * extension stores, or a tab whose address Duckey can't see.
+ */
+const isRestrictedPage = (url: string | undefined): boolean => {
+    if (!url) return true;
+    try {
+        const { protocol, hostname, pathname } = new URL(url);
+        if (protocol !== "http:" && protocol !== "https:" && protocol !== "file:") return true;
+        if (STORE_HOSTS.includes(hostname)) return true;
+        return hostname === "chrome.google.com" && pathname.startsWith("/webstore");
+    } catch {
+        return true;
+    }
+};
+
+type CollectResult = { page: PageReport } | { unavailable: PageUnavailableReason };
+
 const collectFromPage = async (
-    tabId: number,
+    tab: Browser.Tabs.Tab & { id: number },
     target: ReportTarget,
     frameId: number
-): Promise<PageReport | undefined> => {
+): Promise<CollectResult> => {
+    let response: PageReportResponse | undefined;
     try {
-        return (await browser.tabs.sendMessage(
-            tabId,
+        response = (await browser.tabs.sendMessage(
+            tab.id,
             { type: "COLLECT_PAGE_REPORT", target },
             { frameId }
-        )) as PageReport;
+        )) as PageReportResponse | undefined;
     } catch {
-        return undefined;
+        // No content script answered in that frame
+        return { unavailable: { reason: isRestrictedPage(tab.url) ? "restricted" : "not-loaded" } };
     }
+    if (!response) return { unavailable: { reason: "not-loaded" } };
+    if ("error" in response) return { unavailable: { reason: "error", message: response.error } };
+    return { page: response };
 };
 
 export const startProblemReport = async (
@@ -56,12 +82,20 @@ export const startProblemReport = async (
     frameId: number | undefined
 ): Promise<void> => {
     let page: PageReport | undefined;
+    let pageUnavailable: PageUnavailableReason | undefined = { reason: "restricted" };
     if (tab?.id !== undefined) {
+        const scriptable = { ...tab, id: tab.id };
         const target = reportTargetFor(source);
-        page = await collectFromPage(tab.id, target, target === "none" ? 0 : frameId ?? 0);
+        let result = await collectFromPage(scriptable, target, target === "none" ? 0 : frameId ?? 0);
         // The content script only runs in the top frame; for a field inside an
         // iframe, fall back to the top frame's view of the page
-        if (!page && frameId) page = await collectFromPage(tab.id, "none", 0);
+        if ("unavailable" in result && frameId) result = await collectFromPage(scriptable, "none", 0);
+        if ("page" in result) {
+            page = result.page;
+            pageUnavailable = undefined;
+        } else {
+            pageUnavailable = result.unavailable;
+        }
     }
 
     const settings = await settingsStorage.getSettings();
@@ -88,6 +122,7 @@ export const startProblemReport = async (
         extensionVersion: browser.runtime.getManifest().version,
         userAgent: navigator.userAgent,
         page,
+        pageUnavailable,
         tabUrl: tab?.url,
         settings: {
             showAutofillIcon: settings.showAutofillIcon,
