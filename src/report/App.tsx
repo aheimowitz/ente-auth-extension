@@ -117,6 +117,14 @@ export const App: React.FC = () => {
                     an issue on GitHub. Nothing is sent until you submit it there.
                 </p>
 
+                {report.pageUnavailable?.reason === "not-loaded" && (
+                    <p className="report-status">
+                        Duckey isn't running in that tab yet, which happens when a tab was open before Duckey was
+                        installed or updated. Reload the tab and try again. If the problem goes away, there's nothing
+                        to report.
+                    </p>
+                )}
+
                 <label className="report-label" htmlFor="report-description">
                     What went wrong?
                 </label>

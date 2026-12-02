@@ -4,7 +4,13 @@
  */
 import type Browser from "webextension-polyfill";
 import { browser, sendMessage } from "@shared/browser";
-import type { AuthState, DomainMatch, ExtensionSettings, MFAFieldDetection } from "@shared/types";
+import type {
+    AuthState,
+    DomainMatch,
+    ExtensionSettings,
+    MFAFieldDetection,
+    PageReportResponse,
+} from "@shared/types";
 import { canAutoFill, fillCode, recordAutoFill } from "./autofill";
 import { claimReportSuggestion } from "./reportSuggestions";
 import { getBestMFAField } from "./detector";
@@ -270,7 +276,14 @@ const handleMessage = (
                 : msg.target === "prompt"
                   ? getSuggestionTarget()
                   : null;
-        sendResponse(collectPageReport(target));
+        // Send errors back rather than throwing, so the report can say Duckey
+        // hit an error here instead of looking like it isn't running
+        try {
+            sendResponse(collectPageReport(target));
+        } catch (error) {
+            const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+            sendResponse({ error: message } satisfies PageReportResponse);
+        }
     }
     return false;
 };

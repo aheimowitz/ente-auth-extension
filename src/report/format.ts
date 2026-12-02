@@ -1,7 +1,7 @@
 /**
  * Turn a collected problem report into a GitHub issue title and Markdown body.
  */
-import type { FieldDiagnosis, ProblemReport, ReportedField } from "@shared/types";
+import type { FieldDiagnosis, PageUnavailableReason, ProblemReport, ReportedField } from "@shared/types";
 
 const describeBrowser = (ua: string): string => {
     const pick = (re: RegExp, name: string) => {
@@ -27,6 +27,18 @@ const describeBrowser = (ua: string): string => {
 };
 
 const onOff = (v: boolean) => (v ? "on" : "off");
+
+/** Why the report has no field details, for the issue body */
+const pageUnavailableNote = (unavailable: PageUnavailableReason | undefined): string => {
+    switch (unavailable?.reason) {
+        case "not-loaded":
+            return "Duckey wasn't running in this tab, so no field details are included. This usually means the tab was open before Duckey was installed or updated.";
+        case "error":
+            return `Duckey hit an error reading this page, so no field details are included: \`${unavailable.message.replace(/`/g, "'")}\``;
+        default:
+            return "Duckey couldn't read this page (browser pages, extension stores and some iframes are off limits), so no field details are included.";
+    }
+};
 
 const verdict = (d: FieldDiagnosis): string => {
     if (d.skipped) return `skipped: ${d.skipped}`;
@@ -135,9 +147,7 @@ export const formatBody = (
     out.push("");
 
     if (!page) {
-        out.push(
-            "_Duckey couldn't read this page (browser pages, extension stores and some iframes are off limits), so no field details are included._"
-        );
+        out.push(`_${pageUnavailableNote(report.pageUnavailable)}_`);
         return out.join("\n");
     }
 

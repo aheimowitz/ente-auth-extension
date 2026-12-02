@@ -421,14 +421,30 @@ export interface PageReport {
  */
 export type DetectionProblem = "auto-fill-loop" | "missed-field" | "wrong-field";
 
+/**
+ * Why a problem report has no page details.
+ * - restricted: a page extensions can't script (browser pages, extension stores)
+ * - not-loaded: Duckey's content script isn't in the tab, usually because the
+ *   tab was open before Duckey was installed or updated
+ * - error: the content script threw while collecting the details
+ */
+export type PageUnavailableReason =
+    | { reason: "restricted" }
+    | { reason: "not-loaded" }
+    | { reason: "error"; message: string };
+
+/** What the content script sends back for COLLECT_PAGE_REPORT */
+export type PageReportResponse = PageReport | { error: string };
+
 export interface ProblemReport {
     /** "field" / "page": started from the right-click menu */
     source: "field" | "page" | DetectionProblem;
     createdAt: number;
     extensionVersion: string;
     userAgent: string;
-    /** Missing when the page can't be scripted (browser pages, store pages) */
+    /** Missing when Duckey couldn't read the page; pageUnavailable says why */
     page?: PageReport;
+    pageUnavailable?: PageUnavailableReason;
     tabUrl?: string;
     settings?: Pick<ExtensionSettings, "showAutofillIcon" | "autoFillSingleMatch" | "autoSubmit">;
     /** Matches for the site; issuer names are left out */

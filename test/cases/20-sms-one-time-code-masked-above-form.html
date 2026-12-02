@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>20. SMS code with one-time-code and the masked number above the form (issue #80)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>20. SMS code with one-time-code and the masked number above the form (issue #80)</h1>
+    <div class="expect no">Should NOT show icon &mdash; the code is texted to a phone</div>
+
+    <section class="flex-col flex gap-x-8 gap-y-8 container">
+        <div><span>remote5239</span></div>
+        <h2>Enter verification code</h2>
+        <p>For 2-step verification, we'll text you a code on (7**) ***-**92</p>
+        <form id="challenge-form" class="flex-col flex gap-x-6 gap-y-6">
+            <div class="flex-col flex gap-x-8 gap-y-8">
+                <fieldset>
+                    <div class="flex-col flex gap-x-2 gap-y-2">
+                        <legend>6-digit code</legend>
+                        <div class="flex-col flex gap-x-1.5 gap-y-1.5">
+                            <div class="split">
+                                <div><div><input inputmode="numeric" maxlength="6" id="verify-code-0" class="text-center" aria-label="Code 1" autocomplete="one-time-code" type="text" /></div></div>
+                                <div><div><input inputmode="numeric" maxlength="1" id="verify-code-1" class="text-center" aria-label="Code 2" autocomplete="off" type="text" /></div></div>
+                                <div><div><input inputmode="numeric" maxlength="1" id="verify-code-2" class="text-center" aria-label="Code 3" autocomplete="off" type="text" /></div></div>
+                                <div><div><input inputmode="numeric" maxlength="1" id="verify-code-3" class="text-center" aria-label="Code 4" autocomplete="off" type="text" /></div></div>
+                                <div><div><input inputmode="numeric" maxlength="1" id="verify-code-4" class="text-center" aria-label="Code 5" autocomplete="off" type="text" /></div></div>
+                                <div><div><input inputmode="numeric" maxlength="1" id="verify-code-5" class="text-center" aria-label="Code 6" autocomplete="off" type="text" /></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </fieldset>
+                <label><input type="checkbox" checked /> Stay verified</label>
+                <p>Resend code in 0:31</p>
+                <button type="submit">Next</button>
+                <a href="#">Try signing in another way</a>
+            </div>
+        </form>
+    </section>
+    <script src="_split.js"></script>
+
+    <p class="hint">
+        Based on login.yahoo.com's SMS challenge. The first box has autocomplete="one-time-code"
+        and maxlength="6", which skips the out-of-band phrase scan; the masked number sits beside
+        the heading, outside form#challenge-form, nine levels above the inputs.
+    </p>
+</body>
+</html>

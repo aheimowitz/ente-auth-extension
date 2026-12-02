@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>19. SMS passcode with the masked number several wrappers up (issue #82)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>19. SMS passcode with the masked number several wrappers up (issue #82)</h1>
+    <div class="expect no">Should NOT show icon &mdash; the passcode was texted to a phone</div>
+
+    <form class="login-form">
+        <div class="login-content">
+            <h2>One time passcode</h2>
+            <p>We sent a text message with a one time passcode to ***-***-1234.</p>
+            <div class="form-element passcode_elements">
+                <div class="form-element fancy-field-input">
+                    <div>
+                        <div>
+                            <input name="passcode" type="text"
+                                class="fancy-field login-field user-name enter_pass_code input_passcode"
+                                aria-describedby="form-error-passcode" aria-required="true" />
+                        </div>
+                    </div>
+                </div>
+                <div id="form-error-passcode"></div>
+            </div>
+            <button type="submit">Continue</button>
+        </div>
+    </form>
+
+    <p class="hint">
+        Based on the field reported from mytargetcirclecard.target.com. The input's four
+        nearest wrappers have no text; the masked number sits beside the heading, five
+        levels up, past the reach of the out-of-band phrase scan.
+    </p>
+</body>
+</html>
