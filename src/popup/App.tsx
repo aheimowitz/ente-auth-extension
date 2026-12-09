@@ -17,42 +17,6 @@ import type { AuthState, Code, CodeFormData, DomainMatch, ParsedQRCode } from "@
 import { CodeCard } from "./CodeCard";
 import { CodeForm } from "./CodeForm";
 
-/**
- * Read codes directly from storage without going through the service worker.
- * This provides instant loading when the popup opens.
- */
-const getCachedCodesFromStorage = async (): Promise<{
-    codes: Code[];
-    timeOffset: number;
-} | null> => {
-    try {
-        // Try session storage first (Chrome MV3)
-        if (browser.storage.session) {
-            const result = await browser.storage.session.get(["codesCache", "timeOffset"]);
-            if (result.codesCache && Array.isArray(result.codesCache)) {
-                const offset = typeof result.timeOffset === "number" ? result.timeOffset : 0;
-                return {
-                    codes: result.codesCache as Code[],
-                    timeOffset: offset,
-                };
-            }
-        } else {
-            // Fallback for Firefox MV2 (session data stored with prefix in local)
-            const result = await browser.storage.local.get(["session_codesCache", "session_timeOffset"]);
-            if (result.session_codesCache && Array.isArray(result.session_codesCache)) {
-                const offset = typeof result.session_timeOffset === "number" ? result.session_timeOffset : 0;
-                return {
-                    codes: result.session_codesCache as Code[],
-                    timeOffset: offset,
-                };
-            }
-        }
-    } catch (e) {
-        console.error("Failed to read cached codes from storage:", e);
-    }
-    return null;
-};
-
 type View = "loading" | "login" | "unlock" | "codes" | "add" | "edit";
 
 // Set when the popup is opened in its own window via the pop-out button
@@ -137,6 +101,8 @@ export const App: React.FC = () => {
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
     const tagFilterRef = useRef<HTMLDivElement>(null);
+    // Invalidates all pending reads before an auth-state refresh can yield.
+    const vaultGenerationRef = useRef(0);
 
     // Check if tag filter bar can scroll
     const checkTagScroll = useCallback(() => {
@@ -163,9 +129,10 @@ export const App: React.FC = () => {
     };
 
     // Check auth state on mount with retry logic for MV3 service worker wake-up
-    // First tries to load cached codes for instant display, then verifies auth state
+    // Cached codes are read through the background only after auth is verified.
     useEffect(() => {
         const initializePopup = async (): Promise<void> => {
+            const generation = vaultGenerationRef.current;
             // Load saved sort order from settings
             const settingsRes = await sendMessage<{
                 success: boolean;
@@ -184,32 +151,16 @@ export const App: React.FC = () => {
             }
             listStateRestoredRef.current = true;
 
-            // Step 1: Try to load cached codes immediately (no service worker needed)
-            const cached = await getCachedCodesFromStorage();
-            if (cached && cached.codes.length > 0) {
-                // Show cached codes instantly while we verify auth in background
-                setCodes(cached.codes);
-                setFilteredCodes(cached.codes);
-                setTimeOffset(cached.timeOffset);
-
-                // Extract tags from cached codes
-                const tags = new Set<string>();
-                cached.codes.forEach((code) => {
-                    code.codeDisplay?.tags?.forEach((tag) => tags.add(tag));
-                });
-                setAllTags(Array.from(tags).sort());
-
-                setView("codes");
-            }
-
-            // Step 2: Verify auth state with service worker (may need to wake up)
+            // Verify auth before rendering any cache or restoring a secret draft.
             const checkAuth = async (retries = 3): Promise<void> => {
                 try {
+                    if (generation !== vaultGenerationRef.current) return;
                     const response = await sendMessage<{
                         success: boolean;
                         data?: AuthState;
                         error?: string;
                     }>({ type: "GET_AUTH_STATE" });
+                    if (generation !== vaultGenerationRef.current) return;
 
                     if (!response.success || !response.data) {
                         if (retries > 0 && response.error) {
@@ -239,22 +190,22 @@ export const App: React.FC = () => {
                     } else {
                         // User is authenticated - refresh codes from background
                         // (they may have changed since cache was written)
-                        const freshCodes = await loadCodes();
-                        if (!(await restoreDraft(freshCodes))) {
-                            setView("codes");
-                        }
+                        const freshCodes = await loadCodes(false);
+                        if (!freshCodes || generation !== vaultGenerationRef.current) return;
+                        const restored = await restoreDraft(freshCodes, generation);
+                        if (generation !== vaultGenerationRef.current) return;
+                        if (!restored) setView("codes");
                     }
                 } catch (e) {
+                    if (generation !== vaultGenerationRef.current) return;
                     if (retries > 0) {
                         await new Promise(r => setTimeout(r, 100));
                         return checkAuth(retries - 1);
                     }
                     console.error("Failed to check auth:", e);
-                    // If we showed cached codes, keep showing them
-                    // Otherwise show login
-                    if (!cached || cached.codes.length === 0) {
-                        setView("login");
-                    }
+                    setCodes([]);
+                    setFilteredCodes([]);
+                    setView("login");
                 }
             };
 
@@ -265,14 +216,16 @@ export const App: React.FC = () => {
     }, []);
 
     // Load codes from background (forces sync by default for fresh data)
-    const loadCodes = async (forceSync = true): Promise<Code[]> => {
+    const loadCodes = async (forceSync = true): Promise<Code[] | undefined> => {
+        const generation = vaultGenerationRef.current;
         try {
             const response = await sendMessage<{
                 success: boolean;
-                data?: { codes: Code[]; timeOffset: number };
+                data?: { codes: Code[]; timeOffset: number; authState: AuthState };
             }>({ type: "GET_CODES", forceSync });
 
-            if (response.success && response.data) {
+            if (generation !== vaultGenerationRef.current) return;
+            if (response.success && response.data?.authState.isLoggedIn && response.data.authState.isUnlocked) {
                 setCodes(response.data.codes);
                 setFilteredCodes(response.data.codes);
                 setTimeOffset(response.data.timeOffset);
@@ -288,13 +241,13 @@ export const App: React.FC = () => {
         } catch (e) {
             console.error("Failed to load codes:", e);
         }
-        return [];
+        return undefined;
     };
 
     // Reopen an add/edit form the user left mid-edit. Returns whether one was restored.
-    const restoreDraft = async (loadedCodes: Code[]): Promise<boolean> => {
+    const restoreDraft = async (loadedCodes: Code[], generation: number): Promise<boolean> => {
         const draft = await getPopupDraft().catch(() => undefined);
-        if (!draft) return false;
+        if (!draft || generation !== vaultGenerationRef.current) return false;
         if (draft.mode === "add") {
             setFormInitialData(undefined);
             setFormDraft(draft.data);
@@ -348,27 +301,43 @@ export const App: React.FC = () => {
         setFormInitialData(undefined);
     };
 
-    // The vault can lock behind our back (timeout, system lock, another window).
-    // Matters most for a popped-out window, which can stay open indefinitely.
+    // Clear immediately, then refresh. A previously pending load must never
+    // overwrite the locked view after this notification.
     useEffect(() => {
         const listener = (message: unknown) => {
             if ((message as { type?: string })?.type !== "AUTH_STATE_CHANGED") return;
+            const generation = ++vaultGenerationRef.current;
+            setCodes([]);
+            setFilteredCodes([]);
+            setOtps(new Map());
+            setAllTags([]);
+            setDeleteConfirm(null);
+            setFormDraft(undefined);
+            setEditingCode(null);
+            setFormInitialData(undefined);
+            setView("loading");
             sendMessage<{ success: boolean; data?: AuthState }>({ type: "GET_AUTH_STATE" })
-                .then((response) => {
-                    if (!response.success || !response.data) return;
+                .then(async (response) => {
+                    if (generation !== vaultGenerationRef.current) return;
+                    if (!response.success || !response.data) {
+                        setView("login");
+                        return;
+                    }
                     const { isLoggedIn, isUnlocked, hasPIN: pinSet, pinRequiresPassword: reqPass } = response.data;
-                    if (isLoggedIn && isUnlocked) return;
-                    setCodes([]);
-                    setFilteredCodes([]);
-                    setFormDraft(undefined);
-                    setEditingCode(null);
-                    setFormInitialData(undefined);
                     setHasPIN(!!pinSet);
                     setPinRequiresPassword(!!reqPass);
                     setUsePinUnlock(!!pinSet && !reqPass);
-                    setView(isLoggedIn ? "unlock" : "login");
+                    if (isLoggedIn && isUnlocked) {
+                        const freshCodes = await loadCodes(false);
+                        if (freshCodes && generation === vaultGenerationRef.current) setView("codes");
+                    } else {
+                        setView(isLoggedIn ? "unlock" : "login");
+                    }
                 })
-                .catch(console.error);
+                .catch((error) => {
+                    if (generation === vaultGenerationRef.current) setView("login");
+                    console.error(error);
+                });
         };
         browser.runtime.onMessage.addListener(listener);
         return () => browser.runtime.onMessage.removeListener(listener);
@@ -493,7 +462,7 @@ export const App: React.FC = () => {
                 // Keep the form busy until the codes are on screen; clearing it
                 // first leaves a half-reset form visible while codes load
                 setUnlockStatus("Loading codes...");
-                await loadCodes();
+                if (!(await loadCodes())) return;
                 setView("codes");
                 setPassword("");
             } else {
@@ -525,7 +494,7 @@ export const App: React.FC = () => {
 
             if (response.success) {
                 setUnlockStatus("Loading codes...");
-                await loadCodes();
+                if (!(await loadCodes())) return;
                 setView("codes");
                 setPin("");
             } else {
@@ -558,6 +527,8 @@ export const App: React.FC = () => {
 
     // Handle lock (keeps credentials, just clears master key)
     const handleLock = async () => {
+        ++vaultGenerationRef.current;
+        setView("unlock");
         await sendMessage({ type: "LOCK" });
         setCodes([]);
         setFilteredCodes([]);
@@ -581,6 +552,8 @@ export const App: React.FC = () => {
 
     // Handle logout (clears everything)
     const handleLogout = async () => {
+        ++vaultGenerationRef.current;
+        setView("login");
         await sendMessage({ type: "LOGOUT" });
         setCodes([]);
         setFilteredCodes([]);
@@ -618,7 +591,7 @@ export const App: React.FC = () => {
                     setPinRequiresPassword(!!reqPass);
                     setUsePinUnlock(!!pinSet && !reqPass);
                     if (response.data.isUnlocked) {
-                        await loadCodes();
+                        if (!(await loadCodes())) return;
                         setView("codes");
                     } else {
                         setView("unlock");
@@ -782,7 +755,7 @@ export const App: React.FC = () => {
             if (response.success) {
                 setDeleteConfirm(null);
                 closeForm();
-                await loadCodes();
+                if (!(await loadCodes())) return;
                 setView("codes");
             } else {
                 setError(response.error || "Failed to delete code");
@@ -815,7 +788,7 @@ export const App: React.FC = () => {
         }
 
         // Reload codes and go back to list
-        await loadCodes();
+        if (!(await loadCodes())) return;
         setView("codes");
         closeForm();
     };
