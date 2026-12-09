@@ -3,6 +3,7 @@
  * Detects MFA fields and shows autofill popup.
  */
 import type Browser from "webextension-polyfill";
+import { canAutomaticallyFill } from "@shared/autofill-policy";
 import { browser, sendMessage } from "@shared/browser";
 import type {
     AuthState,
@@ -74,7 +75,7 @@ const fillRespectingSettings = async (
         const res = await sendMessageWithRetry<{ success: boolean; data?: ExtensionSettings }>({
             type: "GET_SETTINGS",
         });
-        autoSubmit = res?.data?.autoSubmit ?? true;
+        autoSubmit = res?.data?.autoSubmit ?? false;
     } catch {
         // Settings unavailable: fill without submitting
     }
@@ -146,7 +147,7 @@ const renderIconForCurrentDetection = async (openPicker = false): Promise<void> 
         const matches = response?.data?.matches || [];
         const timeOffset = response?.data?.timeOffset || 0;
         const authState = response?.data?.authState;
-        const autoFillSingleMatch = settings?.autoFillSingleMatch ?? true;
+        const autoFillSingleMatch = canAutomaticallyFill(window.location.href, settings?.autoFillSingleMatch);
         const isAuthenticated = !authState || (authState.isLoggedIn && authState.isUnlocked);
         const openOnShow = openPicker || (pendingPickerOpen && isAuthenticated);
         pendingPickerOpen = (openPicker || pendingPickerOpen) && !isAuthenticated;
