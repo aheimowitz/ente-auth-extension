@@ -192,18 +192,20 @@ const setNativeValue = (input: HTMLInputElement, value: string): void => {
  */
 const triggerInputEvents = (input: HTMLInputElement): void => {
     // Create and dispatch events
-    const inputEvent = new Event("input", { bubbles: true, cancelable: true });
-    const changeEvent = new Event("change", { bubbles: true, cancelable: true });
+    // composed lets the events leave a shadow root, for frameworks that listen
+    // above the component that holds the input
+    const inputEvent = new Event("input", { bubbles: true, cancelable: true, composed: true });
+    const changeEvent = new Event("change", { bubbles: true, cancelable: true, composed: true });
 
     input.dispatchEvent(inputEvent);
     input.dispatchEvent(changeEvent);
 
     // Also trigger keydown/keyup for some frameworks
     input.dispatchEvent(
-        new KeyboardEvent("keydown", { bubbles: true, cancelable: true })
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, composed: true })
     );
     input.dispatchEvent(
-        new KeyboardEvent("keyup", { bubbles: true, cancelable: true })
+        new KeyboardEvent("keyup", { bubbles: true, cancelable: true, composed: true })
     );
 };
 
