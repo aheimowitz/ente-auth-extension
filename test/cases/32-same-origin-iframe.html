@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>32. 2FA prompt inside an iframe</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>32. 2FA prompt inside an iframe</h1>
+    <div class="expect yes">Should show icon inside the frame</div>
+
+    <h2>Sign in to Example Corp</h2>
+    <p>Complete two-factor authentication below.</p>
+    <iframe id="auth-frame" title="Two-factor authentication" style="width: 420px; height: 200px; border: 1px solid #ccc;"
+        srcdoc='<form style="font-family:sans-serif"><label for="code">Enter the passcode from your authenticator app</label><br><input id="code" name="passcode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button>Verify</button></form>'></iframe>
+
+    <p class="hint">
+        The content script runs in every frame ("all_frames", plus "match_about_blank" for
+        srcdoc and about:blank frames), so fields inside frames (Duo's prompt, embedded
+        identity providers) are detected and matched against the frame's own domain.
+        Test this one with the extension loaded.
+    </p>
+</body>
+</html>

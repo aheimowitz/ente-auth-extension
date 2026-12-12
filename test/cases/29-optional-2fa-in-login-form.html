@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>29. Optional 2FA field inside the username/password form</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>29. Optional 2FA field inside the username/password form</h1>
+    <div class="expect yes">Should show icon on the 2FA field only &mdash; not on username</div>
+
+    <form id="login" action="#" method="post">
+        <h2>Sign in</h2>
+        <label for="user">Username</label>
+        <input type="text" id="user" name="username" autocomplete="username" />
+        <label for="pass">Password</label>
+        <input type="password" id="pass" name="password" autocomplete="current-password" />
+        <label for="otp">Two-factor code (leave blank if not enabled)</label>
+        <input type="text" id="otp" name="otp" class="single" autocomplete="off" />
+        <button type="submit">Login</button>
+    </form>
+
+    <p class="hint">
+        Admin panels often ask for an optional 2FA code alongside the password. The form has
+        three fields, so the single-field form signal doesn't apply; the name and label do.
+    </p>
+</body>
+</html>

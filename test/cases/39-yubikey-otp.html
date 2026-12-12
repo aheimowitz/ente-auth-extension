@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>39. YubiKey OTP field</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>39. YubiKey OTP field</h1>
+    <div class="expect no">Should NOT show icon &mdash; the security key types this code itself</div>
+
+    <form>
+        <h2>Two-factor authentication</h2>
+        <label for="yk">Insert your YubiKey and touch its button</label>
+        <input id="yk" name="otp" class="single" type="text" autocomplete="off" maxlength="44" spellcheck="false" />
+        <button type="submit">Verify</button>
+    </form>
+
+    <p class="hint">
+        A YubiKey types a 44-character OTP into the field. "otp" in the name and the
+        two-factor heading make it look like a TOTP field.
+    </p>
+</body>
+</html>

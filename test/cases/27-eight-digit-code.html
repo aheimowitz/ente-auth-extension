@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>27. 8-digit authenticator code</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>27. 8-digit authenticator code</h1>
+    <div class="expect yes">Should show icon &mdash; some services issue 8-digit TOTP codes</div>
+
+    <form>
+        <label for="code8">Authentication code</label>
+        <input id="code8" name="code" class="single" type="text" inputmode="numeric" maxlength="8"
+            pattern="[0-9]{8}" autocomplete="off" placeholder="12345678" />
+        <p>Open your authenticator app to view your 8-digit code.</p>
+        <button type="submit">Verify</button>
+    </form>
+
+    <p class="hint">
+        TOTP allows 6-8 digits; some issuers use 8. The pattern and maxlength checks only
+        score 6-digit codes highly.
+    </p>
+</body>
+</html>

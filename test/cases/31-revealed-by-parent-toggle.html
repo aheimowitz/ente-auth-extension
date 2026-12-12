@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>31. 2FA field revealed by un-hiding its wrapper ("Use authenticator app instead")</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>31. 2FA field revealed by un-hiding its wrapper ("Use authenticator app instead")</h1>
+    <div class="expect yes">Should show icon after clicking the link, before focusing the field</div>
+
+    <h2>Verify it's you</h2>
+    <div id="sms-step">
+        <p>Choose how to get a code:</p>
+        <button id="sign-in" type="button">Use authenticator app instead</button>
+    </div>
+    <div id="totp-step" hidden>
+        <form>
+            <label for="totp">Code from your authenticator app</label>
+            <input id="totp" name="totp" class="single" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+            <button type="submit">Verify</button>
+        </form>
+    </div>
+
+    <p class="hint">
+        Tests the content script's MutationObserver, not the detector: un-hiding a wrapper
+        that contains an input must trigger a rescan, so the icon appears without focusing
+        the field. Test this one with the extension loaded.
+    </p>
+    <script>
+        document.getElementById("sign-in").addEventListener("click", () => {
+            document.getElementById("sms-step").hidden = true;
+            document.getElementById("totp-step").hidden = false;
+        });
+    </script>
+</body>
+</html>

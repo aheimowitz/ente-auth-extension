@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>45. Wordfence: 2FA field added inside the filled login form</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>45. Wordfence: 2FA field added inside the filled login form</h1>
+    <div class="expect yes">Should show icon on the 2FA field after clicking Log In</div>
+
+    <form name="loginform" id="loginform" action="#" method="post">
+        <p><label for="user_login">Username or Email Address</label>
+            <input type="text" name="log" id="user_login" class="input" value="admin" autocomplete="username" /></p>
+        <p><label for="user_pass">Password</label>
+            <input type="password" name="pwd" id="user_pass" class="input" value="secret" autocomplete="current-password" /></p>
+        <div id="wfls-token-slot"></div>
+        <p><button id="sign-in" type="button" class="button button-primary">Log In</button></p>
+    </form>
+
+    <p class="hint">
+        Modeled on Wordfence login security's login.js (plugins.svn.wordpress.org): the code
+        field is added after an AJAX check, inside the same form as the filled username and
+        password.
+    </p>
+    <script>
+        document.getElementById("sign-in").addEventListener("click", () => {
+            setTimeout(() => {
+                document.getElementById("wfls-token-slot").innerHTML = `
+                    <p><label for="wfls-token">Wordfence 2FA Code <a href="#" class="wfls-2fa-code-help">?</a></label>
+                        <input type="text" name="wfls-token" id="wfls-token" class="input" value="" size="6" autocomplete="one-time-code" /></p>
+                    <p><label><input type="checkbox" name="wfls-remember-device" id="wfls-remember-device" /> Remember for 30 days</label></p>`;
+            }, 500);
+        });
+    </script>
+</body>
+</html>

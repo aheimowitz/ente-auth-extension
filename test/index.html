@@ -217,6 +217,167 @@
             </div>
             <span class="badge yes">Show</span>
         </li>
+        <li>
+            <div>
+                <a href="cases/25-microsoft-authenticator-otc.html">25. Microsoft sign-in: authenticator code field named "otc"</a>
+                <div class="desc">type="tel", name="otc", maxlength="6", aria-label "Code"; no one-time-code</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/26-x-code-generator-no-form.html">26. X (Twitter): code-generator step with no form element</a>
+                <div class="desc">name="text", inputmode="numeric", no form, no label; wording sits in sibling divs</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/27-eight-digit-code.html">27. 8-digit authenticator code</a>
+                <div class="desc">maxlength="8", pattern for 8 digits, label "Authentication code"</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/28-spaced-code-placeholder.html">28. Code field formatted with a space ("123 456")</a>
+                <div class="desc">WordPress Two Factor plugin style: maxlength 7, placeholder "123 456", name="authcode"</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/29-optional-2fa-in-login-form.html">29. Optional 2FA field inside the username/password form</a>
+                <div class="desc">Proxmox/pfSense style: username, password and "OTP (leave blank if not enabled)" in one form</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/30-shadow-dom.html">30. 2FA field inside a web component's shadow DOM (Authentik)</a>
+                <div class="desc">Authentik's Lit stage: the code input and its form live in an open shadow root</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/31-revealed-by-parent-toggle.html">31. 2FA field revealed by un-hiding its wrapper ("Use authenticator app instead")</a>
+                <div class="desc">The input exists from the start; a click removes hidden from its wrapper div</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/32-same-origin-iframe.html">32. 2FA prompt inside an iframe</a>
+                <div class="desc">Duo/embedded-auth style: the code field is in a child frame (srcdoc here)</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/33-card-security-code.html">33. Card security code (CVV/CVC) at checkout</a>
+                <div class="desc">autocomplete="cc-csc", inputmode numeric, maxlength 4, label "Security code"</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/34-indian-postal-pin-code.html">34. Indian postal PIN code (6 digits)</a>
+                <div class="desc">name="pincode", autocomplete="postal-code", inputmode numeric, maxlength 6</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/35-recovery-code.html">35. 2FA recovery (backup) code field</a>
+                <div class="desc">GitHub-style recovery code page: name="recovery_code", label mentions 2FA</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/36-apple-code-sent-to-devices.html">36. Apple-style code pushed to trusted devices (split boxes)</a>
+                <div class="desc">Six split boxes under "A message with a verification code has been sent to your devices"</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/37-email-change-code-no-mask.html">37. Email code with "check your inbox" above the form</a>
+                <div class="desc">Wording sits before a form that holds only a one-time-code input</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/38-gift-card-pin.html">38. Gift card number and PIN</a>
+                <div class="desc">Gift card balance form: card number + 8-digit PIN with inputmode numeric</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/39-yubikey-otp.html">39. YubiKey OTP field</a>
+                <div class="desc">name="otp", maxlength 44, label "Touch your YubiKey"</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/40-hex-colour-field.html">40. 6-character hex colour field on a settings page</a>
+                <div class="desc">GitHub App "Badge background color": maxlength 6, sole field in its form</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/41-stripe-microdeposit-code.html">41. Bank micro-deposit descriptor code</a>
+                <div class="desc">"6-digit verification code" starting with SM, from a bank statement</div>
+            </div>
+            <span class="badge no">Hide</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/42-google-totp-pin.html">42. Google 2-Step Verification: authenticator code (totpPin)</a>
+                <div class="desc">type="tel", pattern "[0-9 ]*", autocomplete off, no maxlength or label; described by "Google Authenticator" text</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/43-cloudflare-split-hidden-mirror.html">43. Cloudflare: split boxes with a hidden mirror input</a>
+                <div class="desc">6 boxes, only the first has maxlength="6"; a visually hidden 7th input mirrors the code</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/44-proton-split-divider.html">44. Proton: split boxes with a divider and numbered aria-labels</a>
+                <div class="desc">6 type="tel" boxes, no maxlength, one-time-code on the first only, spacer between digits 3 and 4</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/45-wordfence-token-in-login-form.html">45. Wordfence: 2FA field added inside the filled login form</a>
+                <div class="desc">After Log In, JS appends wfls-token to #loginform, which still holds user and password</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/46-laravel-code-and-recovery.html">46. Laravel Fortify: code field with a hidden recovery-code field in the same form</a>
+                <div class="desc">name="code" one-time-code, plus a display:none recovery_code input toggled by Alpine</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
+        <li>
+            <div>
+                <a href="cases/47-okta-passcode.html">47. Okta Identity Engine: Google Authenticator passcode</a>
+                <div class="desc">name="credentials.passcode", generated id, autocomplete off, label "Enter code"</div>
+            </div>
+            <span class="badge yes">Show</span>
+        </li>
     </ul>
 </body>
 </html>

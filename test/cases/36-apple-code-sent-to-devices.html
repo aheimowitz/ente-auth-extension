@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>36. Apple-style code pushed to trusted devices (split boxes)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>36. Apple-style code pushed to trusted devices (split boxes)</h1>
+    <div class="expect no">Should NOT show icon &mdash; the code is pushed to the user's devices</div>
+
+    <div class="verify-device">
+        <h2>Two-Factor Authentication</h2>
+        <p>A message with a verification code has been sent to your devices. Enter the code to continue.</p>
+        <div class="split" role="group" aria-label="Verification code">
+            <input type="tel" maxlength="1" autocomplete="off" aria-label="Enter verification code. Digit 1" />
+            <input type="tel" maxlength="1" autocomplete="off" aria-label="Digit 2" />
+            <input type="tel" maxlength="1" autocomplete="off" aria-label="Digit 3" />
+            <input type="tel" maxlength="1" autocomplete="off" aria-label="Digit 4" />
+            <input type="tel" maxlength="1" autocomplete="off" aria-label="Digit 5" />
+            <input type="tel" maxlength="1" autocomplete="off" aria-label="Digit 6" />
+        </div>
+        <a href="#">Didn't get a verification code?</a>
+    </div>
+
+    <p class="hint">
+        Modeled on Apple ID's trusted-device prompt (unverified). The heading says "Two-Factor
+        Authentication", but the code arrives as a push, not from an authenticator app.
+    </p>
+    <script src="_split.js"></script>
+</body>
+</html>
