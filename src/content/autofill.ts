@@ -215,37 +215,121 @@ export const clearField = (detection: MFAFieldDetection): void => {
     }
 };
 
+
+/**
+ * Words that mark a button as submitting the code. Latin-script words match
+ * whole words only, so "go" doesn't match "Código" and "ok" doesn't match
+ * "Bloquear". CJK words match anywhere in the text.
+ */
+const SUBMIT_WORDS = [
+    // English
+    "submit", "verify", "confirm", "continue", "next", "sign in", "signin",
+    "login", "log in", "authenticate", "send", "done", "ok", "go", "enter",
+    "validate",
+    // Spanish / Portuguese
+    "verificar", "validar", "confirmar", "continuar", "siguiente", "enviar",
+    "aceptar", "ingresar", "iniciar sesión", "entrar", "acceder", "próximo",
+    "avançar",
+    // French
+    "vérifier", "valider", "confirmer", "continuer", "suivant", "envoyer",
+    "se connecter",
+    // German
+    "bestätigen", "weiter", "anmelden", "senden", "prüfen", "überprüfen",
+    // Italian
+    "verifica", "conferma", "continua", "avanti", "invia", "accedi",
+];
+const SUBMIT_WORDS_CJK = [
+    // Chinese
+    "验证", "确认", "提交", "继续", "登录", "登入", "下一步",
+    // Japanese
+    "確認", "送信", "ログイン", "次へ",
+    // Korean
+    "확인", "제출", "로그인", "다음",
+];
+
+/**
+ * Words that mark a button that must never be clicked to submit a code:
+ * it cancels, goes back, closes the dialog, resends the code or switches
+ * to another method.
+ */
+const NEGATIVE_WORDS = [
+    // English
+    "cancel", "back", "close", "dismiss", "resend", "send again",
+    "send new", "new code", "skip", "not now", "later", "another",
+    "different", "other", "help", "sign up", "register", "log out",
+    "logout", "sign out",
+    // Spanish / Portuguese
+    "cancelar", "volver", "atrás", "regresar", "cerrar", "reenviar",
+    "enviar de nuevo", "nuevo código", "omitir", "ahora no", "otro",
+    "otra", "ayuda", "salir", "voltar", "fechar", "novo código",
+    // French
+    "annuler", "retour", "fermer", "renvoyer", "passer", "autre", "aide",
+    // German
+    "abbrechen", "zurück", "schließen", "erneut", "überspringen",
+    "andere", "hilfe",
+    // Italian
+    "annulla", "indietro", "chiudi", "reinvia", "salta", "altro", "aiuto",
+];
+const NEGATIVE_WORDS_CJK = [
+    "取消", "返回", "关闭", "重新发送", "キャンセル", "戻る", "閉じる",
+    "再送", "취소", "뒤로", "닫기", "재전송",
+];
+const NEGATIVE_ATTR_PATTERNS = ["cancel", "close", "dismiss", "back", "resend"];
+
+const escapeRegExp = (s: string): string =>
+    s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const wordsRegExp = (words: string[]): RegExp =>
+    new RegExp(
+        `(?<![\\p{L}\\p{N}])(?:${words.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}])`,
+        "u"
+    );
+
+const SUBMIT_RE = wordsRegExp(SUBMIT_WORDS);
+const NEGATIVE_RE = wordsRegExp(NEGATIVE_WORDS);
+
+/** The visible label of a button: its text, value, aria-label and title. */
+const buttonLabels = (element: HTMLElement): string[] => {
+    const labels = [
+        element.textContent,
+        element instanceof HTMLInputElement ? element.value : null,
+        element.getAttribute("aria-label"),
+        element.getAttribute("title"),
+    ];
+    return labels
+        .map((l) => l?.toLowerCase().replace(/\s+/g, " ").trim() ?? "")
+        .filter((l) => l.length > 0);
+};
+
+const matchesWords = (labels: string[], re: RegExp, cjk: string[]): boolean =>
+    labels.some((l) => re.test(l) || cjk.some((w) => l.includes(w)));
+
+/**
+ * Check if a button cancels, goes back, closes, resends or switches method.
+ * Such a button is never clicked by auto-submit (issue #85).
+ */
+const isNegativeButton = (element: HTMLElement): boolean => {
+    if (element.getAttribute("type")?.toLowerCase() === "reset") return true;
+    if (matchesWords(buttonLabels(element), NEGATIVE_RE, NEGATIVE_WORDS_CJK)) return true;
+    const id = element.id?.toLowerCase() || "";
+    const name = element.getAttribute("name")?.toLowerCase() || "";
+    return NEGATIVE_ATTR_PATTERNS.some((p) => id.includes(p) || name.includes(p));
+};
+
 /**
  * Check if an element looks like a submit button based on text/attributes.
  */
 const isLikelySubmitButton = (element: HTMLElement): boolean => {
-    const text = element.textContent?.toLowerCase().trim() || "";
-    const ariaLabel = element.getAttribute("aria-label")?.toLowerCase() || "";
-    const title = element.getAttribute("title")?.toLowerCase() || "";
-    const className = element.className?.toLowerCase() || "";
-    const id = element.id?.toLowerCase() || "";
+    if (isNegativeButton(element)) return false;
 
-    // Common submit button keywords
-    const submitKeywords = [
-        "submit", "verify", "confirm", "continue", "next",
-        "sign in", "signin", "login", "log in", "authenticate",
-        "send", "done", "ok", "go", "enter",
-        // Chinese
-        "验证", "确认", "提交", "继续", "登录", "登入", "下一步",
-        // Japanese
-        "確認", "送信", "ログイン", "次へ",
-        // Korean
-        "확인", "제출", "로그인", "다음",
-    ];
-
-    // Check text content, aria-label, and title
-    for (const keyword of submitKeywords) {
-        if (text.includes(keyword) || ariaLabel.includes(keyword) || title.includes(keyword)) {
-            return true;
-        }
+    if (matchesWords(buttonLabels(element), SUBMIT_RE, SUBMIT_WORDS_CJK)) {
+        return true;
     }
 
     // Check for primary/submit button classes
+    const className =
+        (typeof element.className === "string" ? element.className : "").toLowerCase();
+    const id = element.id?.toLowerCase() || "";
     const primaryClassPatterns = [
         "submit", "primary", "btn-primary", "cta", "action",
         "continue", "next", "confirm"
@@ -259,68 +343,67 @@ const isLikelySubmitButton = (element: HTMLElement): boolean => {
     return false;
 };
 
+const isDisabled = (element: HTMLElement): boolean =>
+    element.hasAttribute("disabled") ||
+    element.getAttribute("aria-disabled") === "true";
+
+const isVisible = (element: HTMLElement): boolean => {
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+};
+
+const isClickable = (element: HTMLElement): boolean =>
+    !isDisabled(element) && isVisible(element);
+
 /**
  * Find and click the submit button associated with an MFA input.
+ * Buttons that cancel, go back, close or resend are never clicked.
  */
 const clickSubmitButton = (input: HTMLInputElement): void => {
     // Strategy 1: Find submit button in the same form
     const form = input.closest("form");
     if (form) {
-        // First try explicit submit buttons
-        const submitButton = form.querySelector<HTMLButtonElement | HTMLInputElement>(
-            'button[type="submit"], input[type="submit"]'
-        );
-        if (submitButton && !submitButton.disabled) {
-            console.log("[Ente Auth] Clicking submit button in form");
+        const candidates = Array.from(
+            form.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+                'button, input[type="submit"], input[type="image"]'
+            )
+        ).filter((b) => isClickable(b) && !isNegativeButton(b));
+
+        // Explicit submit buttons, and buttons without a type (which submit
+        // the form by default)
+        const submitButton = candidates.find((b) => {
+            const type = b.getAttribute("type")?.toLowerCase();
+            return type === "submit" || type === "image" ||
+                (b instanceof HTMLButtonElement && !type);
+        });
+        if (submitButton) {
+            console.log("[Ente Auth] Clicking submit button in form:", buttonLabels(submitButton)[0]);
             submitButton.click();
             return;
         }
 
-        // Then try buttons without type (default to submit in forms)
-        const defaultButton = form.querySelector<HTMLButtonElement>('button:not([type])');
-        if (defaultButton && !defaultButton.disabled) {
-            console.log("[Ente Auth] Clicking default button in form");
-            defaultButton.click();
+        // Any other button in the form that reads like a submit button
+        const likely = candidates.find((b) => isLikelySubmitButton(b));
+        if (likely) {
+            console.log("[Ente Auth] Clicking likely submit button in form:", buttonLabels(likely)[0]);
+            likely.click();
             return;
-        }
-
-        // Check all buttons in form for submit-like text
-        const formButtons = form.querySelectorAll<HTMLButtonElement>("button");
-        for (const button of formButtons) {
-            if (!button.disabled && isLikelySubmitButton(button)) {
-                console.log("[Ente Auth] Clicking likely submit button in form:", button.textContent?.trim());
-                button.click();
-                return;
-            }
         }
     }
 
     // Strategy 2: Walk up the DOM to find buttons in parent containers
     let container: HTMLElement | null = input.parentElement;
-    const checkedContainers = new Set<HTMLElement>();
 
     // Walk up to 10 levels looking for buttons
     for (let i = 0; i < 10 && container; i++) {
-        if (checkedContainers.has(container)) {
-            container = container.parentElement;
-            continue;
-        }
-        checkedContainers.add(container);
-
         // Look for buttons and button-like elements
         const clickables = container.querySelectorAll<HTMLElement>(
             'button, input[type="submit"], input[type="button"], a[role="button"], [role="button"]'
         );
 
         for (const element of clickables) {
-            // Skip disabled elements
-            if (element.hasAttribute("disabled") ||
-                element.getAttribute("aria-disabled") === "true") {
-                continue;
-            }
-
-            if (isLikelySubmitButton(element)) {
-                console.log("[Ente Auth] Clicking button:", element.textContent?.trim());
+            if (isClickable(element) && isLikelySubmitButton(element)) {
+                console.log("[Ente Auth] Clicking button:", buttonLabels(element)[0]);
                 element.click();
                 return;
             }
@@ -335,21 +418,10 @@ const clickSubmitButton = (input: HTMLInputElement): void => {
     );
 
     for (const button of allButtons) {
-        // Skip hidden or disabled buttons
-        if (button.hasAttribute("disabled") ||
-            button.getAttribute("aria-disabled") === "true" ||
-            button.offsetParent === null) {
-            continue;
-        }
-
-        if (isLikelySubmitButton(button)) {
-            // Make sure it's visible in the viewport
-            const rect = button.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-                console.log("[Ente Auth] Clicking visible submit button:", button.textContent?.trim());
-                button.click();
-                return;
-            }
+        if (isClickable(button) && isLikelySubmitButton(button)) {
+            console.log("[Ente Auth] Clicking visible submit button:", buttonLabels(button)[0]);
+            button.click();
+            return;
         }
     }
 
