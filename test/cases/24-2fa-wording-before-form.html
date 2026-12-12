@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>24. 2FA field whose wording sits above its form (Standard Notes)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>24. 2FA field whose wording sits above its form (Standard Notes)</h1>
+    <div class="expect yes">Should show icon &mdash; the form's only field, right under 2FA wording</div>
+
+    <button id="sign-in" type="button">Sign in (opens the 2FA prompt after a moment)</button>
+    <div id="modal-root"></div>
+
+    <p class="hint">
+        Modeled on app.standardnotes.com's challenge modal: after the password
+        step, the page adds a modal without reloading. The heading and "Please
+        enter your two-factor authentication code." sit before the form, and the
+        form holds only an input with that placeholder: no inputmode, maxlength,
+        pattern or one-time-code.
+    </p>
+
+    <script>
+        document.getElementById("sign-in").addEventListener("click", () => {
+            setTimeout(() => {
+                document.getElementById("modal-root").innerHTML = `
+                    <div class="sn-component challenge-modal">
+                        <div class="flex flex-col items-center p-8">
+                            <div class="mb-3 text-lg font-bold">Authentication Required</div>
+                            <div class="mb-4 text-sm">Please enter your two-factor authentication code.</div>
+                            <form class="flex w-full flex-col items-center">
+                                <div class="mb-3 w-full">
+                                    <div class="position-relative flex items-stretch rounded border px-2 py-1.5">
+                                        <input autocomplete="off" autocorrect="off" autocapitalize="off"
+                                            class="single w-full border-0 bg-transparent" data-lpignore="true"
+                                            placeholder="Two-factor authentication code" type="text" spellcheck="true" />
+                                    </div>
+                                </div>
+                            </form>
+                            <button type="button">Submit</button>
+                        </div>
+                    </div>`;
+            }, 500);
+        });
+    </script>
+</body>
+</html>
