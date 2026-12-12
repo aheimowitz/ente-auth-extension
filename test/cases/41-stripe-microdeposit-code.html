@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>41. Bank micro-deposit descriptor code</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>41. Bank micro-deposit descriptor code</h1>
+    <div class="expect no">Should NOT show icon &mdash; a code from a bank statement</div>
+
+    <form class="verify-bank">
+        <h2>Verify your bank account</h2>
+        <p>We sent a small deposit to your account ending in 6789. Enter the 6-digit verification code from the
+            statement descriptor (it starts with SM).</p>
+        <label for="descriptor">Verification code</label>
+        <input id="descriptor" name="descriptor_code" class="single" type="text" maxlength="6" placeholder="SM11AA" autocomplete="off" />
+        <button type="submit">Verify account</button>
+    </form>
+
+    <p class="hint">
+        Stripe's ACH micro-deposit flow can ask for a 6-character descriptor code
+        (docs.stripe.com/api/setup_intents/verify_microdeposits). "verification code" plus
+        maxlength 6 look like an MFA field; "account ending in 6789" is the only out-of-band hint.
+    </p>
+</body>
+</html>

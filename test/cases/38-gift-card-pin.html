@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>38. Gift card number and PIN</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>38. Gift card number and PIN</h1>
+    <div class="expect no">Should NOT show icon &mdash; a gift card PIN</div>
+
+    <form class="balance-check">
+        <h2>Check your balance</h2>
+        <label for="card">Card number</label>
+        <input id="card" name="cardNumber" type="text" inputmode="numeric" maxlength="16" />
+        <label for="pin">PIN</label>
+        <input id="pin" name="pin" class="single" type="text" inputmode="numeric" maxlength="8" />
+        <button type="submit">Check balance</button>
+    </form>
+
+    <p class="hint">
+        Short numeric PIN fields look like code fields. Nothing here says gift card on the
+        input itself; only the form's text does.
+    </p>
+</body>
+</html>

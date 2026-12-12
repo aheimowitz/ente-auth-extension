@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>26. X (Twitter): code-generator step with no form element</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>26. X (Twitter): code-generator step with no form element</h1>
+    <div class="expect yes">Should show icon &mdash; the only field on a 2FA step, under authenticator wording</div>
+
+    <div role="dialog" aria-labelledby="modal-header">
+        <div>
+            <h1 id="modal-header"><span>Enter your verification code</span></h1>
+            <div><span>Use your code generator app to generate a code and enter it below.</span></div>
+        </div>
+        <div>
+            <label class="r-1roi411">
+                <div><div><span>Enter code</span></div></div>
+                <div>
+                    <input autocapitalize="sentences" autocomplete="on" autocorrect="on" inputmode="numeric" name="text"
+                        spellcheck="true" type="text" dir="auto" class="r-30o5oe r-1dz5y72" data-testid="ocfEnterTextTextInput" />
+                </div>
+            </label>
+        </div>
+        <button type="button" data-testid="ocfEnterTextNextButton">Next</button>
+    </div>
+
+    <p class="hint">
+        Modeled on x.com's login flow (unverified against a live capture): React Native Web
+        markup, no &lt;form&gt;, name="text" and autocomplete="on". The label "Enter code" and
+        the heading are the only hints, and "code generator app" is not in the label list.
+    </p>
+</body>
+</html>

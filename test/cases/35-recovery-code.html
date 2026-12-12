@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>35. 2FA recovery (backup) code field</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>35. 2FA recovery (backup) code field</h1>
+    <div class="expect no">Should NOT show icon &mdash; a one-time backup code, not an authenticator code</div>
+
+    <form action="#" method="post">
+        <h2>Two-factor recovery</h2>
+        <label for="recovery_code">Recovery code</label>
+        <input type="text" name="recovery_code" id="recovery_code" class="single" autocomplete="off"
+            placeholder="XXXXX-XXXXX" />
+        <p>If you are unable to access your mobile device, enter one of your two-factor recovery codes to verify your identity.</p>
+        <button type="submit">Verify</button>
+    </form>
+
+    <p class="hint">
+        Recovery codes are printed once at 2FA setup; filling a TOTP code here would fail.
+        The form's only field sits under "two-factor" wording, which scores it as 2FA.
+    </p>
+</body>
+</html>
