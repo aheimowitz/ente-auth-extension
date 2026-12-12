@@ -339,13 +339,21 @@ const init = (): void => {
                     (node) =>
                         node instanceof HTMLElement &&
                         (node.tagName === "INPUT" ||
-                            node.querySelector?.("input"))
+                            !!node.querySelector?.("input") ||
+                            // Custom elements may render their inputs into a
+                            // shadow root, out of querySelector's reach
+                            node.tagName.includes("-") ||
+                            !!node.shadowRoot)
                 );
             }
             // Attribute changes on inputs (e.g. type flipping from hidden to
-            // text, or an input being un-hidden) can reveal MFA fields.
-            if (mutation.type === "attributes" && mutation.target instanceof HTMLInputElement) {
-                return true;
+            // text, or an input being un-hidden) can reveal MFA fields, and so
+            // can un-hiding a wrapper around one ("Use authenticator app
+            // instead" toggling a hidden div).
+            if (mutation.type === "attributes") {
+                const target = mutation.target;
+                if (target instanceof HTMLInputElement) return true;
+                return !hasShownPopup && target instanceof HTMLElement && !!target.querySelector("input");
             }
             return false;
         });
@@ -367,7 +375,9 @@ const init = (): void => {
     document.addEventListener(
         "focusin",
         (e) => {
-            if (e.target instanceof HTMLInputElement && !hasShownPopup) {
+            // composedPath() reaches inputs inside open shadow roots, which
+            // event.target retargets to their host
+            if (e.composedPath()[0] instanceof HTMLInputElement && !hasShownPopup) {
                 debouncedCheck(true);
             }
         },
