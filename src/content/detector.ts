@@ -754,59 +754,100 @@ const getScannedInputs = (selector: string): HTMLInputElement[] =>
     );
 
 /**
- * Detect split OTP inputs (6 adjacent single-character inputs).
+ * How many levels up two adjacent boxes may sit below their shared ancestor.
+ * Covers bare siblings, boxes wrapped once (<div><input></div>) and boxes
+ * wrapped twice, as login.coinbase.com does (issue #84).
+ */
+const SPLIT_ANCESTOR_DEPTH = 3;
+
+/**
+ * Whether a and b share an ancestor within SPLIT_ANCESTOR_DEPTH levels of each.
+ */
+const sharesNearAncestor = (a: HTMLElement, b: HTMLElement): boolean => {
+    const ancestorsOfA = new Set<HTMLElement>();
+    let node = a.parentElement;
+    for (let i = 0; node && i < SPLIT_ANCESTOR_DEPTH; i++, node = node.parentElement) {
+        ancestorsOfA.add(node);
+    }
+    node = b.parentElement;
+    for (let i = 0; node && i < SPLIT_ANCESTOR_DEPTH; i++, node = node.parentElement) {
+        if (ancestorsOfA.has(node)) return true;
+    }
+    return false;
+};
+
+/** Widest box, in CSS pixels, that still reads as a one-digit box. */
+const MAX_SPLIT_BOX_WIDTH = 72;
+
+/**
+ * Whether a group of boxes without maxlength="1" still looks like one code
+ * split across boxes: either narrow boxes on one row, or aria-labels that
+ * number the boxes 1 to N in order ("digit 1", "cifra 2", ...).
+ */
+const looksLikeDigitBoxes = (group: HTMLInputElement[]): boolean => {
+    const rects = group.map((input) => input.getBoundingClientRect());
+    const top = rects[0]!.top;
+    const narrowOnOneRow = rects.every(
+        (rect) => rect.width > 0 && rect.width <= MAX_SPLIT_BOX_WIDTH && Math.abs(rect.top - top) < rect.height / 2
+    );
+    if (narrowOnOneRow) return true;
+
+    return group.every((input, index) => {
+        const label = input.getAttribute("aria-label") || "";
+        const numbers = label.match(/\d+/g);
+        return !!numbers && Number(numbers[numbers.length - 1]) === index + 1;
+    });
+};
+
+/**
+ * Detect split OTP inputs (6 adjacent boxes, one character each).
+ *
+ * Boxes usually carry maxlength="1". Some sites leave maxlength off and cap
+ * the value in script (login.coinbase.com, issue #84); those count when the
+ * group looks like digit boxes, so six ordinary text fields never do.
  */
 const detectSplitInputs = (): MFAFieldDetection | null => {
-    const allInputs = getScannedInputs('input[maxlength="1"]');
+    const allInputs = getScannedInputs("input").filter(
+        (input) =>
+            (input.maxLength === 1 || input.maxLength < 0) &&
+            !!input.offsetParent && // Skip hidden inputs
+            // Skip readonly/disabled — MFA boxes are always interactive
+            !input.readOnly &&
+            !input.disabled
+    );
 
-    // Find groups of 6 adjacent inputs
+    // Find runs of adjacent inputs
     const groups: HTMLInputElement[][] = [];
     let currentGroup: HTMLInputElement[] = [];
 
     allInputs.forEach((input) => {
-        if (!input.offsetParent) return; // Skip hidden inputs
-        // Skip readonly/disabled — MFA boxes are always interactive
-        if (input.readOnly || input.disabled) return;
-
-        if (currentGroup.length === 0) {
+        const lastInput = currentGroup[currentGroup.length - 1];
+        // A run never mixes maxlength="1" boxes with unbounded inputs, so a
+        // text field beside six real boxes doesn't make a run of seven.
+        const sameKind = !!lastInput && (lastInput.maxLength === 1) === (input.maxLength === 1);
+        if (!lastInput || (sameKind && sharesNearAncestor(lastInput, input))) {
             currentGroup.push(input);
         } else {
-            const lastInput = currentGroup[currentGroup.length - 1]!;
-            // Check if inputs are siblings or close in DOM
-            const isSibling =
-                lastInput.nextElementSibling === input ||
-                lastInput.parentElement === input.parentElement;
-            const isClose =
-                lastInput.parentElement?.parentElement ===
-                input.parentElement?.parentElement;
-
-            if (isSibling || isClose) {
-                currentGroup.push(input);
-            } else {
-                if (currentGroup.length >= 6) {
-                    groups.push(currentGroup);
-                }
-                currentGroup = [input];
-            }
+            groups.push(currentGroup);
+            currentGroup = [input];
         }
     });
-
-    if (currentGroup.length >= 6) {
-        groups.push(currentGroup);
-    }
+    groups.push(currentGroup);
 
     // Return the first group of 6 inputs that isn't excluded (SMS / email / promo).
     // Spot-check the first input — if it carries OOB signals, none of the
     // siblings in the group are meant for TOTP either.
     for (const group of groups) {
-        if (group.length === 6 && !isExcludedField(group[0]!)) {
-            return {
-                element: group[0]!,
-                confidence: 0.85,
-                type: "split",
-                splitInputs: group,
-            };
-        }
+        if (group.length !== 6) continue;
+        const allSingleChar = group.every((input) => input.maxLength === 1);
+        if (!allSingleChar && !looksLikeDigitBoxes(group)) continue;
+        if (isExcludedField(group[0]!)) continue;
+        return {
+            element: group[0]!,
+            confidence: 0.85,
+            type: "split",
+            splitInputs: group,
+        };
     }
 
     return null;

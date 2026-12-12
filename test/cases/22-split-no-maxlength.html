@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>22. Six split boxes without maxlength (issue #84)</title>
+    <link rel="stylesheet" href="_shared.css" />
+    <style>
+        .box { display: inline-flex; }
+        .box input { width: 40px; text-align: center; }
+    </style>
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>22. Six split boxes without maxlength (issue #84)</h1>
+    <div class="expect yes">Should show icon next to the LAST box and fill one digit per box</div>
+
+    <p>Inserisci il codice di verifica generato dall'app di autenticazione</p>
+    <div class="column">
+        <div class="split row">
+            <div class="inputAreaContainer"><span class="box"><input id="one-time-code" name="one-time-code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="codice a 6 cifre, cifra 1" /></span></div>
+            <div class="inputAreaContainer"><span class="box"><input type="text" inputmode="numeric" aria-label="codice a 6 cifre, cifra 2" /></span></div>
+            <div class="inputAreaContainer"><span class="box"><input type="text" inputmode="numeric" aria-label="codice a 6 cifre, cifra 3" /></span></div>
+            <div class="inputAreaContainer"><span class="box"><input type="text" inputmode="numeric" aria-label="codice a 6 cifre, cifra 4" /></span></div>
+            <div class="inputAreaContainer"><span class="box"><input type="text" inputmode="numeric" aria-label="codice a 6 cifre, cifra 5" /></span></div>
+            <div class="inputAreaContainer"><span class="box"><input type="text" inputmode="numeric" aria-label="codice a 6 cifre, cifra 6" /></span></div>
+        </div>
+    </div>
+
+    <p class="hint">Mirrors login.coinbase.com: no maxlength, each box wrapped twice, only the first has autocomplete="one-time-code".</p>
+    <script src="_split.js"></script>
+</body>
+</html>
