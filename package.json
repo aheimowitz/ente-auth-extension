@@ -1,6 +1,6 @@
 {
     "name": "duckey",
-    "version": "1.4.1",
+    "version": "1.5.0",
     "private": true,
     "description": "Duckey: 2FA autofill for Ente Auth",
     "scripts": {
