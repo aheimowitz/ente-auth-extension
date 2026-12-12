@@ -244,3 +244,17 @@ export const encryptMetadataJSON = async (
     const jsonBytes = new TextEncoder().encode(jsonString);
     return encryptBlobBytes(jsonBytes, key);
 };
+
+/**
+ * Turn a WebAuthn PRF output into the key that wraps the master key for
+ * biometric unlock. The PRF output is a uniformly random 32-byte secret, so it
+ * serves as a KDF key; the context keeps this subkey apart from any other use.
+ */
+export const deriveBiometricKey = async (prfOutput: BytesOrB64): Promise<string> => {
+    await sodium.ready;
+    const prf = await bytes(prfOutput);
+    if (prf.length !== 32) throw new Error("Unexpected biometric key length");
+    return toB64(
+        sodium.crypto_kdf_derive_from_key(sodium.crypto_secretbox_KEYBYTES, 1, "biounlck", prf)
+    );
+};

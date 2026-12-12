@@ -23,7 +23,7 @@ Duckey was previously called **Ente Auth Extension**. It's the same project, ren
 - **Your whole vault in the toolbar**: view, search, copy, add, edit and delete codes
 - **Add codes by scanning** a QR code on the current page
 - **Tags and pins** to organize your codes
-- **Vault timeout and PIN unlock**: lock on restart, on system lock or after idle time, and unlock with a quick PIN
+- **Vault timeout, PIN and biometric unlock**: lock on restart, on system lock or after idle time, and unlock with a quick PIN or with Windows Hello / Touch ID
 - **Themes**: light, dark or system, with Duckey green, Ente purple or your own accent color. The toolbar icon follows your accent color.
 - **Syncs** with your Ente Auth account, end-to-end encrypted
 - **Passkey support** through Ente Accounts

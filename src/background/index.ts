@@ -12,7 +12,7 @@ import type {
     ExtensionMessage,
     ExtensionResponse,
 } from "@shared/types";
-import { getAuthState, login, lock, logout, unlock, setPin, removePin, unlockWithPin, setPinLockOnRestart } from "./auth";
+import { getAuthState, login, lock, logout, unlock, setPin, removePin, unlockWithPin, setPinLockOnRestart, enableBiometric, disableBiometric, unlockWithBiometric } from "./auth";
 import { settingsStorage, authStorage, customMappingsStorage, welcomeStorage } from "./storage";
 import { getCodes, getTimeOffset, syncCodes, createCode, updateCode, deleteCode } from "./sync";
 import { scanQRFromPage } from "./qr-scanner";
@@ -25,6 +25,10 @@ import {
     countMutedSites,
     resetSuggestions,
 } from "./report-suggestions";
+
+/** True when a message came from one of the extension's own pages, not a content script */
+const isFromExtensionPage = (sender: Browser.Runtime.MessageSender): boolean =>
+    !!sender.url && sender.url.startsWith(browser.runtime.getURL(""));
 
 /** Hostname of the page a content-script message came from */
 const senderHostname = (sender: Browser.Runtime.MessageSender): string => {
@@ -44,6 +48,7 @@ const AUTH_CHANGING_MESSAGES = new Set<string>([
     "LOGIN_COMPLETE",
     "UNLOCK",
     "UNLOCK_WITH_PIN",
+    "UNLOCK_WITH_BIOMETRIC",
     "LOCK",
     "LOGOUT",
 ]);
@@ -546,6 +551,36 @@ const handleMessage = async (
                 return { success: true };
             } catch (e) {
                 return { success: false, error: e instanceof Error ? e.message : "Failed to update PIN setting" };
+            }
+        }
+
+        case "ENABLE_BIOMETRIC": {
+            if (!isFromExtensionPage(sender)) return { success: false, error: "Not allowed" };
+            try {
+                await enableBiometric(message.credentialId, message.prfSalt, message.prfOutput);
+                return { success: true };
+            } catch (e) {
+                return { success: false, error: e instanceof Error ? e.message : "Failed to turn on biometric unlock" };
+            }
+        }
+
+        case "DISABLE_BIOMETRIC": {
+            if (!isFromExtensionPage(sender)) return { success: false, error: "Not allowed" };
+            await disableBiometric();
+            return { success: true };
+        }
+
+        case "UNLOCK_WITH_BIOMETRIC": {
+            if (!isFromExtensionPage(sender)) return { success: false, error: "Not allowed" };
+            try {
+                const res = await unlockWithBiometric(message.prfOutput);
+                if (res.success) {
+                    syncCodes().catch((e) => console.error("Sync after biometric unlock failed:", e));
+                    return { success: true };
+                }
+                return { success: false, error: res.error || "Biometric unlock failed" };
+            } catch (e) {
+                return { success: false, error: e instanceof Error ? e.message : "Failed to unlock" };
             }
         }
 

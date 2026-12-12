@@ -4,7 +4,7 @@
  */
 import { browser } from "@shared/browser";
 import { normalizeMappingDomain } from "@shared/domain-matcher";
-import type { Code, CustomDomainMapping, ExtensionSettings, KeyAttributes, VaultTimeout } from "@shared/types";
+import type { BiometricConfig, Code, CustomDomainMapping, ExtensionSettings, KeyAttributes, VaultTimeout } from "@shared/types";
 
 // Storage keys
 const KEYS = {
@@ -29,6 +29,8 @@ const KEYS = {
     PIN_LOCK_ON_RESTART: "pinLockOnRestart",
     PIN_ENCRYPTED_WRAP: "pinEncryptedWrap",
     PIN_WRAP_NONCE: "pinWrapNonce",
+    // Biometric unlock: credential, PRF input and PRF-wrapped master key (local, persists)
+    BIOMETRIC: "biometric",
     // Session storage (cleared on browser close)
     CODES_CACHE: "codesCache",
     TIME_OFFSET: "timeOffset",
@@ -418,6 +420,30 @@ export const pinStorage = {
             sessionStore.remove(KEYS.PIN_NONCE),
             sessionStore.remove(KEYS.PIN_SALT),
         ]);
+    },
+};
+
+/**
+ * Biometric unlock data. The master key is wrapped with a key derived from the
+ * platform authenticator's PRF output, which only Windows Hello / Touch ID can
+ * produce after verifying the user, so it is kept on disk across restarts.
+ */
+export interface BiometricData extends BiometricConfig {
+    encryptedData: string;
+    nonce: string;
+}
+
+export const biometricStorage = {
+    async get(): Promise<BiometricData | undefined> {
+        return localStore.get<BiometricData>(KEYS.BIOMETRIC);
+    },
+
+    async set(data: BiometricData): Promise<void> {
+        await localStore.set(KEYS.BIOMETRIC, data);
+    },
+
+    async clear(): Promise<void> {
+        await localStore.remove(KEYS.BIOMETRIC);
     },
 };
 
