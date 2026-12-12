@@ -143,7 +143,7 @@ const fillSingleInput = (input: HTMLInputElement, code: string): void => {
     input.focus();
 
     // Set the value
-    input.value = code;
+    setNativeValue(input, code);
 
     // Trigger input events to notify frameworks
     triggerInputEvents(input);
@@ -158,7 +158,7 @@ const fillSplitInputs = (inputs: HTMLInputElement[], code: string): void => {
     inputs.forEach((input, index) => {
         if (index < digits.length) {
             input.focus();
-            input.value = digits[index]!;
+            setNativeValue(input, digits[index]!);
             triggerInputEvents(input);
         }
     });
@@ -171,22 +171,29 @@ const fillSplitInputs = (inputs: HTMLInputElement[], code: string): void => {
 };
 
 /**
+ * Set an input's value through the HTMLInputElement prototype setter. React
+ * wraps the value property on each input to remember the last value it saw;
+ * assigning input.value goes through that wrapper, so React then treats the
+ * input event as no change and keeps its own (empty) state. That left
+ * React code boxes, like login.coinbase.com's (issue #84), looking filled
+ * while the page still saw no code.
+ */
+const setNativeValue = (input: HTMLInputElement, value: string): void => {
+    const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (nativeSetter) {
+        nativeSetter.call(input, value);
+    } else {
+        input.value = value;
+    }
+};
+
+/**
  * Trigger input events to notify frameworks (React, Vue, Angular, etc.).
  */
 const triggerInputEvents = (input: HTMLInputElement): void => {
     // Create and dispatch events
     const inputEvent = new Event("input", { bubbles: true, cancelable: true });
     const changeEvent = new Event("change", { bubbles: true, cancelable: true });
-
-    // For React synthetic events
-    const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value"
-    )?.set;
-
-    if (nativeInputValueSetter) {
-        nativeInputValueSetter.call(input, input.value);
-    }
 
     input.dispatchEvent(inputEvent);
     input.dispatchEvent(changeEvent);
@@ -206,11 +213,11 @@ const triggerInputEvents = (input: HTMLInputElement): void => {
 export const clearField = (detection: MFAFieldDetection): void => {
     if (detection.type === "split" && detection.splitInputs) {
         detection.splitInputs.forEach((input) => {
-            input.value = "";
+            setNativeValue(input, "");
             triggerInputEvents(input);
         });
     } else {
-        detection.element.value = "";
+        setNativeValue(detection.element, "");
         triggerInputEvents(detection.element);
     }
 };
