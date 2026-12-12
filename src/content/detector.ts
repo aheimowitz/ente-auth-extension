@@ -688,13 +688,17 @@ const calculateConfidence = (input: HTMLInputElement): number => {
     // authentication", "Enter your 2FA key") is almost certainly asking for
     // the code, even when the field itself has no hints (issue #26).
     // Username/email fields are skipped: some sign-in forms mention 2FA too.
+    // The wording may also sit just above the form rather than inside it
+    // (app.standardnotes.com's challenge modal puts "Please enter your
+    // two-factor authentication code." before a form holding only the input).
     const form = input.closest("form");
     if (
         form &&
         input.autocomplete !== "username" &&
         input.autocomplete !== "email" &&
         countTypeableInputs(form) === 1 &&
-        matchesPattern((form.textContent || "").slice(0, 1500), MFA_LABEL_PATTERNS)
+        (matchesPattern((form.textContent || "").slice(0, 1500), MFA_LABEL_PATTERNS) ||
+            matchesPattern(getTextBefore(form, 500), MFA_LABEL_PATTERNS))
     ) {
         confidence += 0.25;
     }
