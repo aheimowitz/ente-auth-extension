@@ -34,6 +34,7 @@ The extension uses the browser's extension storage (`storage.local` and `storage
 - If the vault timeout is anything other than "never", the decrypted master key is kept only in session storage, and is cleared on lock or when the browser restarts.
 - If you set the vault timeout to "never", the master key stays in local extension storage so the vault stays unlocked across restarts. Anyone with access to your browser profile could read it then.
 - If you set a PIN, the master key is stored encrypted with a key derived from that PIN.
+- If you turn on Windows Hello / Touch ID unlock, the master key is stored encrypted with a key derived from a secret that only your device's authenticator produces after verifying you (the WebAuthn PRF extension). The secret never leaves your device and is not sent to Ente or anyone else.
 
 Logging out clears all of the extension's stored data.
 

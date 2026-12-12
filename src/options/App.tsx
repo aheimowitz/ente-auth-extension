@@ -6,7 +6,8 @@ import { browser, sendMessage } from "@shared/browser";
 import { NEW_ISSUE_URL, REPO_URL, getReviewUrl } from "@shared/links";
 import { applyAccent, useTheme } from "@shared/useTheme";
 import { getBuiltInMappings } from "@shared/domain-matcher";
-import type { AccentTheme, AuthState, Code, CustomDomainMapping, ExtensionSettings, ThemeMode, VaultTimeout } from "@shared/types";
+import { biometricLabel, createBiometricCredential, describeBiometricError, isBiometricAvailable } from "@shared/biometric";
+import type { AccentTheme, AuthState, BiometricConfig, Code, CustomDomainMapping, ExtensionSettings, ThemeMode, VaultTimeout } from "@shared/types";
 import { SearchableSelect } from "./SearchableSelect";
 import { AccentPicker } from "./AccentPicker";
 
@@ -44,6 +45,12 @@ export const App: React.FC = () => {
     const [pinLockOnRestart, setPinLockOnRestart] = useState(true);
     const [pinError, setPinError] = useState<string | null>(null);
     const [pinSaving, setPinSaving] = useState(false);
+
+    // Biometric unlock state
+    const [biometric, setBiometric] = useState<BiometricConfig | undefined>(undefined);
+    const [biometricAvailable, setBiometricAvailable] = useState(false);
+    const [biometricBusy, setBiometricBusy] = useState(false);
+    const [biometricError, setBiometricError] = useState<string | null>(null);
 
     // Domain mappings state
     const [customMappings, setCustomMappings] = useState<CustomDomainMapping[]>([]);
@@ -94,6 +101,7 @@ export const App: React.FC = () => {
                 if (authResponse.success && authResponse.data) {
                     setAuthState(authResponse.data);
                     setHasPIN(!!authResponse.data.hasPIN);
+                    setBiometric(authResponse.data.biometric);
                     if (authResponse.data.pinLockOnRestart !== undefined) {
                         setPinLockOnRestart(authResponse.data.pinLockOnRestart);
                     }
@@ -110,7 +118,42 @@ export const App: React.FC = () => {
         };
 
         loadData();
+        isBiometricAvailable().then(setBiometricAvailable).catch(() => setBiometricAvailable(false));
     }, []);
+
+    // Turn on biometric unlock: create a platform credential and wrap the master key with its PRF output
+    const handleEnableBiometric = async () => {
+        setBiometricError(null);
+        setBiometricBusy(true);
+        try {
+            const { credentialId, prfSalt, prfOutput } = await createBiometricCredential(authState?.email ?? "");
+            const res = await sendMessage<{ success: boolean; error?: string }>({
+                type: "ENABLE_BIOMETRIC",
+                credentialId,
+                prfSalt,
+                prfOutput,
+            });
+            if (res.success) {
+                setBiometric({ credentialId, prfSalt });
+            } else {
+                setBiometricError(res.error || `Couldn't turn on ${biometricLabel()}`);
+            }
+        } catch (e) {
+            setBiometricError(describeBiometricError(e));
+        } finally {
+            setBiometricBusy(false);
+        }
+    };
+
+    const handleDisableBiometric = async () => {
+        setBiometricError(null);
+        const res = await sendMessage<{ success: boolean; error?: string }>({ type: "DISABLE_BIOMETRIC" });
+        if (res.success) {
+            setBiometric(undefined);
+        } else {
+            setBiometricError(res.error || `Couldn't turn off ${biometricLabel()}`);
+        }
+    };
 
     // Handle logout
     const handleLogout = async () => {
@@ -610,6 +653,47 @@ export const App: React.FC = () => {
                                     </div>
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {/* Turning on needs the unlocked master key; turning off doesn't */}
+                    {(biometric || (authState?.isUnlocked && biometricAvailable)) && (
+                        <div className="setting-item vertical">
+                            <div className="setting-info">
+                                <label>{biometricLabel()} unlock</label>
+                                <p>
+                                    Unlock your vault with {biometricLabel()} instead of your password or PIN.
+                                    Your vault key is encrypted with a secret that only this device's {biometricLabel()} can produce,
+                                    so it never leaves this device and is never sent to Ente. Your Ente password always works as a fallback.
+                                </p>
+                            </div>
+                            <div className="pin-status-row">
+                                {biometric ? (
+                                    <>
+                                        <span className="pin-status-badge">{biometricLabel()} enabled</span>
+                                        <button
+                                            className="danger-button"
+                                            onClick={() => handleDisableBiometric().catch(console.error)}
+                                        >
+                                            Turn off
+                                        </button>
+                                    </>
+                                ) : (
+                                    <button
+                                        className="secondary-button"
+                                        disabled={biometricBusy}
+                                        onClick={() => handleEnableBiometric().catch(console.error)}
+                                    >
+                                        {biometricBusy ? `Waiting for ${biometricLabel()}...` : `Set up ${biometricLabel()}`}
+                                    </button>
+                                )}
+                            </div>
+                            {!biometric && (
+                                <p className="setting-hint" style={{ marginTop: "8px" }}>
+                                    {biometricLabel()} may ask you to confirm twice while setting up.
+                                </p>
+                            )}
+                            {biometricError && <p className="pin-error">{biometricError}</p>}
                         </div>
                     )}
                 </section>

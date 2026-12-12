@@ -585,6 +585,30 @@ html.popped-out body {
     }
 }
 
+.auth-biometric {
+    margin-top: 16px;
+}
+
+/* Between the biometric button and the PIN / password form */
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 280px;
+    margin: 16px 0;
+    color: var(--text-faint);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--stroke);
+}
+
 .auth-error {
     color: var(--error-red);
     font-size: 13px;

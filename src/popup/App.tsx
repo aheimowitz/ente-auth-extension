@@ -13,7 +13,14 @@ import {
     setPopupDraft,
     setPopupListState,
 } from "@shared/popup-draft";
-import type { AuthState, Code, CodeFormData, DomainMatch, ParsedQRCode } from "@shared/types";
+import {
+    biometricLabel,
+    describeBiometricError,
+    getBiometricPrfOutput,
+    isBiometricAvailable,
+    isInToolbarPopup,
+} from "@shared/biometric";
+import type { AuthState, BiometricConfig, Code, CodeFormData, DomainMatch, ParsedQRCode } from "@shared/types";
 import { CodeCard } from "./CodeCard";
 import { CodeForm } from "./CodeForm";
 
@@ -57,6 +64,9 @@ type View = "loading" | "login" | "unlock" | "codes" | "add" | "edit";
 
 // Set when the popup is opened in its own window via the pop-out button
 const isPoppedOut = new URLSearchParams(window.location.search).has("popout");
+// Set when the toolbar popup opened this window to run biometric unlock, which
+// the toolbar popup can't do itself: it closes when the system prompt takes focus
+const startBiometricUnlock = new URLSearchParams(window.location.search).has("biometric");
 if (isPoppedOut) document.documentElement.classList.add("popped-out");
 
 // Domain matches at least this strong (exact, custom or built-in mapping,
@@ -79,9 +89,9 @@ const getCurrentSiteHost = async (): Promise<string | null> => {
     }
 };
 
-const openPopOutWindow = async () => {
+const openPopOutWindow = async (biometric = false) => {
     await browser.windows.create({
-        url: browser.runtime.getURL("popup/index.html?popout=1"),
+        url: browser.runtime.getURL(`popup/index.html?popout=1${biometric ? "&biometric=1" : ""}`),
         type: "popup",
         width: 400,
         height: 600,
@@ -113,6 +123,11 @@ export const App: React.FC = () => {
     const [usePinUnlock, setUsePinUnlock] = useState(true);
     const [hasPIN, setHasPIN] = useState(false);
     const [pinRequiresPassword, setPinRequiresPassword] = useState(false);
+    // Biometric unlock: set up for this account, and usable in this browser
+    const [biometric, setBiometric] = useState<BiometricConfig | undefined>(undefined);
+    const [biometricAvailable, setBiometricAvailable] = useState(false);
+    const [biometricBusy, setBiometricBusy] = useState(false);
+    const biometricAutoStarted = useRef(false);
     const [unlocking, setUnlocking] = useState(false);
     // What the unlock button says while busy: deriving the key, then fetching codes
     const [unlockStatus, setUnlockStatus] = useState("Unlocking...");
@@ -225,6 +240,7 @@ export const App: React.FC = () => {
                     setHasPIN(!!pinSet);
                     setPinRequiresPassword(!!reqPass);
                     setUsePinUnlock(!!pinSet && !reqPass);
+                    setBiometric(response.data.biometric);
 
                     if (!isLoggedIn) {
                         // Clear any cached codes we showed - user is logged out
@@ -366,6 +382,7 @@ export const App: React.FC = () => {
                     setHasPIN(!!pinSet);
                     setPinRequiresPassword(!!reqPass);
                     setUsePinUnlock(!!pinSet && !reqPass);
+                    setBiometric(response.data.biometric);
                     setView(isLoggedIn ? "unlock" : "login");
                 })
                 .catch(console.error);
@@ -543,6 +560,52 @@ export const App: React.FC = () => {
         }
     };
 
+    // Whether this browser can do biometric unlock at all
+    useEffect(() => {
+        isBiometricAvailable().then(setBiometricAvailable).catch(() => setBiometricAvailable(false));
+    }, []);
+
+    // Handle unlock with Windows Hello / Touch ID
+    const handleBiometricUnlock = async () => {
+        if (!biometric) return;
+        if (isInToolbarPopup()) {
+            // The system prompt would close this popup; do it in a window of its own
+            await openPopOutWindow(true);
+            return;
+        }
+
+        setError(null);
+        setBiometricBusy(true);
+        setUnlocking(true);
+        try {
+            const prfOutput = await getBiometricPrfOutput(biometric);
+            const response = await sendMessage<{ success: boolean; error?: string }>({
+                type: "UNLOCK_WITH_BIOMETRIC",
+                prfOutput,
+            });
+            if (response.success) {
+                await loadCodes();
+                setView("codes");
+            } else {
+                setError(response.error || "Biometric unlock failed");
+            }
+        } catch (e) {
+            setError(describeBiometricError(e));
+        } finally {
+            setBiometricBusy(false);
+            setUnlocking(false);
+        }
+    };
+
+    // A window the toolbar popup opened for biometric unlock starts it right away
+    useEffect(() => {
+        if (!startBiometricUnlock || biometricAutoStarted.current) return;
+        if (view !== "unlock" || !biometric || !biometricAvailable) return;
+        biometricAutoStarted.current = true;
+        handleBiometricUnlock().catch(console.error);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view, biometric, biometricAvailable]);
+
     // Handle sync
     const handleSync = async () => {
         setSyncing(true);
@@ -572,6 +635,7 @@ export const App: React.FC = () => {
                 setHasPIN(!!pinSet);
                 setPinRequiresPassword(!!reqPass);
                 setUsePinUnlock(!!pinSet && !reqPass);
+                setBiometric(response.data.biometric);
             }
         } catch (e) {
             console.error("Failed to refresh auth state on lock:", e);
@@ -617,6 +681,7 @@ export const App: React.FC = () => {
                     setHasPIN(!!pinSet);
                     setPinRequiresPassword(!!reqPass);
                     setUsePinUnlock(!!pinSet && !reqPass);
+                    setBiometric(response.data.biometric);
                     if (response.data.isUnlocked) {
                         await loadCodes();
                         setView("codes");
@@ -1029,6 +1094,7 @@ export const App: React.FC = () => {
     // Render unlock view
     if (view === "unlock") {
         const showPin = hasPIN && usePinUnlock && !pinRequiresPassword;
+        const showBiometric = !!biometric && biometricAvailable;
         return (
             <div className="popup-container">
                 <div className="auth-container">
@@ -1036,6 +1102,27 @@ export const App: React.FC = () => {
                         <Logo />
                     </div>
                     <div className="auth-title">Unlock Vault</div>
+                    {showBiometric && (
+                        <>
+                            <div className="auth-form auth-biometric">
+                                <button
+                                    type="button"
+                                    className={`auth-button${biometricBusy ? " busy" : ""}`}
+                                    onClick={() => handleBiometricUnlock().catch(console.error)}
+                                    disabled={unlocking}
+                                    aria-busy={biometricBusy}
+                                >
+                                    {biometricBusy ? (
+                                        <>
+                                            <span className="button-spinner" aria-hidden="true" />
+                                            Waiting for {biometricLabel()}...
+                                        </>
+                                    ) : `Unlock with ${biometricLabel()}`}
+                                </button>
+                            </div>
+                            <div className="auth-divider">or</div>
+                        </>
+                    )}
                     {showPin ? (
                         <>
                             <div className="auth-description">

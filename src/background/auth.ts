@@ -1,10 +1,10 @@
 /**
  * Authentication management for the extension.
  */
-import { deriveKey, decryptBoxBytes, decryptBox, encryptBox, generateSalt, fromB64, toB64, stringToB64, b64ToString } from "@shared/crypto";
+import { deriveBiometricKey, deriveKey, decryptBoxBytes, decryptBox, encryptBox, generateSalt, fromB64, toB64, stringToB64, b64ToString } from "@shared/crypto";
 import { clearPopupState } from "@shared/popup-draft";
 import type { AuthState, KeyAttributes } from "@shared/types";
-import { authStorage, clearAccountData, codesStorage, pinStorage } from "./storage";
+import { authStorage, biometricStorage, clearAccountData, codesStorage, pinStorage } from "./storage";
 
 // Argon2id interactive parameters — fast enough for UX, slow enough for brute-force cost
 const PIN_OPS_LIMIT = 2; // crypto_pwhash_OPSLIMIT_INTERACTIVE
@@ -14,13 +14,14 @@ const PIN_MEM_LIMIT = 67108864; // crypto_pwhash_MEMLIMIT_INTERACTIVE (64 MB)
  * Get the current authentication state.
  */
 export const getAuthState = async (): Promise<AuthState> => {
-    const [token, masterKey, email, hasPINValue, isLockOnRestart, isPinReady] = await Promise.all([
+    const [token, masterKey, email, hasPINValue, isLockOnRestart, isPinReady, biometric] = await Promise.all([
         authStorage.getToken(),
         authStorage.getMasterKey(),
         authStorage.getEmail(),
         pinStorage.hasPIN(),
         pinStorage.isLockOnRestart(),
         pinStorage.isPinReady(),
+        biometricStorage.get(),
     ]);
 
     const pinRequiresPassword = hasPINValue && isLockOnRestart && !isPinReady;
@@ -32,6 +33,9 @@ export const getAuthState = async (): Promise<AuthState> => {
         hasPIN: hasPINValue,
         pinRequiresPassword,
         pinLockOnRestart: isLockOnRestart,
+        biometric: biometric
+            ? { credentialId: biometric.credentialId, prfSalt: biometric.prfSalt }
+            : undefined,
     };
 };
 
@@ -283,4 +287,52 @@ const unlockWithPinInternal = async (
  */
 export const hasPIN = async (): Promise<boolean> => {
     return pinStorage.hasPIN();
+};
+
+/**
+ * Turn on biometric unlock: wrap the master key with a key derived from the
+ * platform authenticator's PRF output. The vault must be unlocked.
+ */
+export const enableBiometric = async (
+    credentialId: string,
+    prfSalt: string,
+    prfOutput: string
+): Promise<void> => {
+    const masterKey = await authStorage.getMasterKey();
+    if (!masterKey) throw new Error("Vault must be unlocked to turn on biometric unlock");
+
+    const wrapKey = await deriveBiometricKey(prfOutput);
+    const { encryptedData, nonce } = await encryptBox(masterKey, wrapKey);
+    await biometricStorage.set({ credentialId, prfSalt, encryptedData, nonce });
+};
+
+/**
+ * Turn off biometric unlock. The vault stays as it is.
+ */
+export const disableBiometric = async (): Promise<void> => {
+    await biometricStorage.clear();
+};
+
+/**
+ * Unlock the vault with the PRF output the platform authenticator returned.
+ */
+export const unlockWithBiometric = async (
+    prfOutput: string
+): Promise<{ success: boolean; error?: string }> => {
+    const data = await biometricStorage.get();
+    if (!data) return { success: false, error: "Biometric unlock is not turned on" };
+
+    try {
+        const wrapKey = await deriveBiometricKey(prfOutput);
+        const masterKey = await decryptBox(
+            { encryptedData: data.encryptedData, nonce: data.nonce },
+            wrapKey
+        );
+        await authStorage.setMasterKey(masterKey);
+        // A PIN set to need the master password after restart stays unusable:
+        // only a password unlock brings it back, as that setting promises
+        return { success: true };
+    } catch {
+        return { success: false, error: "Biometric unlock failed. Please unlock with your password." };
+    }
 };

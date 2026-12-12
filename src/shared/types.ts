@@ -176,6 +176,9 @@ export type ExtensionMessage =
     | { type: "SET_PIN"; pin: string; lockOnRestart?: boolean }
     | { type: "SET_PIN_LOCK_ON_RESTART"; lockOnRestart: boolean }
     | { type: "REMOVE_PIN" }
+    | { type: "ENABLE_BIOMETRIC"; credentialId: string; prfSalt: string; prfOutput: string }
+    | { type: "DISABLE_BIOMETRIC" }
+    | { type: "UNLOCK_WITH_BIOMETRIC"; prfOutput: string }
     | { type: "GET_AUTH_STATE" }
     | { type: "GET_SETTINGS" }
     | { type: "SET_SETTINGS"; settings: Partial<ExtensionSettings> }
@@ -215,6 +218,19 @@ export interface AuthState {
     hasPIN: boolean;
     pinRequiresPassword?: boolean;
     pinLockOnRestart?: boolean;
+    /** Set when biometric unlock is turned on; what a page needs to ask for the PRF output */
+    biometric?: BiometricConfig;
+}
+
+/**
+ * The non-secret half of biometric unlock: which platform credential to ask
+ * for, and the PRF input whose output wraps the master key.
+ */
+export interface BiometricConfig {
+    /** Credential ID, base64 */
+    credentialId: string;
+    /** PRF input, base64 */
+    prfSalt: string;
 }
 
 /**
