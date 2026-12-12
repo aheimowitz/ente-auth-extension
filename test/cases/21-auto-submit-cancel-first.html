@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <title>21. Auto-submit skips a Cancel button placed before Validar (issue #85)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>21. Auto-submit skips a Cancel button placed before Validar (issue #85)</h1>
+    <div class="expect yes">Should show icon &mdash; with Auto-submit on, filling must click "Validar", never "Cancelar"</div>
+
+    <div id="radix-:r3g:" role="dialog" class="w-full max-h-[90vh] py-6 md:py-14">
+        <h2>Verificación en dos pasos</h2>
+        <p>Ingresá el código de tu aplicación de autenticación.</p>
+        <form id="two-step" onsubmit="event.preventDefault(); logClick('form submit');">
+            <div class="w-full flex flex-col items-center">
+                <div class="w-[200px] pb-2">
+                    <div class="relative w-full overflow-hidden">
+                        <input class="relative flex h-6 border-transparent bg-transparent py-0" autocomplete="off" id="digitosTarjeta" placeholder="* Código de validación" required inputmode="numeric" maxlength="6" minlength="6" />
+                    </div>
+                </div>
+                <div class="flex gap-2 items-center justify-center">
+                    <button class="inline-flex items-center justify-center border bg-background" onclick="logClick('Cancelar')">Cancelar</button>
+                    <button class="inline-flex items-center justify-center bg-primary" onclick="logClick('Validar')">Validar</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <p>Clicked: <strong id="clicked">(nothing yet)</strong></p>
+    <script>
+        function logClick(label) {
+            document.getElementById("clicked").textContent = label;
+        }
+    </script>
+
+    <p class="hint">
+        Based on the two-step dialog on www.misconsultas.com.ar. Both buttons have no type, so the
+        browser treats both as submit buttons; Cancelar comes first. Auto-submit used to click the
+        first untyped button in the form.
+    </p>
+</body>
+</html>
