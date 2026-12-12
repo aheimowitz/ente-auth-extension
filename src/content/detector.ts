@@ -147,7 +147,22 @@ const EXCLUSION_PATTERNS = [
     "client id",
     "webhook-secret",
     "webhook secret",
+    // Card security codes, often labelled "Security code" at checkout
+    "cvv",
+    "cvc",
+    "card-security",
+    "cardsecurity",
+    // A YubiKey types its own 44-character OTP into the field
+    "yubikey",
+    "yubico",
 ];
+
+/**
+ * autocomplete tokens for data that is never a 2FA code: payment cards,
+ * addresses, birthdays, phone numbers, email. A checkout's CVC is often
+ * labelled "Security code", and an Indian postal "PIN code" is six digits.
+ */
+const NON_MFA_AUTOCOMPLETE_TOKEN = /^(cc-|postal-code$|street-address$|address-|country|bday|tel|email$|transaction-|new-password$)/;
 
 /**
  * Label/placeholder/nearby-text patterns that indicate the code is delivered
@@ -184,6 +199,8 @@ const OOB_LABEL_PATTERNS = [
     "code sent to",
     "code we emailed",
     "code we texted",
+    "we emailed",
+    "we texted",
     "we just sent",
     "we've sent",
     "we have sent",
@@ -226,6 +243,33 @@ const OOB_LABEL_PATTERNS = [
     "via sms",
     "via e-mail",
     "inviato al tuo",
+];
+
+/**
+ * The OOB_LABEL_PATTERNS phrases that say a code has been sent. Checked in the
+ * text just before the input's form or field group, where a heading like
+ * "Check your inbox" sits outside the form; the looser phrases ("sms",
+ * "resend") would catch TOTP pages that only offer SMS as another option.
+ */
+const OOB_DELIVERY_PATTERNS = [
+    "we sent",
+    "we've sent",
+    "we have sent",
+    "we just sent",
+    "code we sent",
+    "code sent to",
+    "was sent to",
+    "been sent to",
+    "we emailed",
+    "we texted",
+    "texted you",
+    "sent you a text",
+    "sent you an email",
+    "sent you an sms",
+    "check your inbox",
+    "check your email",
+    "check your phone",
+    "check your text",
 ];
 
 /**
@@ -306,6 +350,7 @@ const MFA_LABEL_PATTERNS = [
     "mfa",
     "authenticator",
     "enter your code",
+    "enter code",
     "enter the code from",
     "passcode",
     "login code",
@@ -416,16 +461,38 @@ const findPattern = (value: string | null, patterns: string[]): string | null =>
 };
 
 /**
- * Count visible inputs a user can type into within a form.
+ * Count visible inputs a user can type into within an element.
  */
-const countTypeableInputs = (form: HTMLFormElement): number =>
-    Array.from(form.querySelectorAll<HTMLInputElement>("input")).filter(
+const countTypeableInputs = (container: HTMLElement): number =>
+    Array.from(container.querySelectorAll<HTMLInputElement>("input")).filter(
         (el) =>
             !["hidden", "submit", "button", "checkbox", "radio", "image", "reset", "file"].includes(el.type) &&
             !!el.offsetParent &&
             !el.disabled &&
             !el.readOnly
     ).length;
+
+/** How far up the field-group walk goes when the input has no form. */
+const FIELD_GROUP_MAX_DEPTH = 6;
+
+/**
+ * The element that groups this input as its only typeable field: its form if
+ * the form has no other field, or, with no form at all (x.com renders none),
+ * the highest ancestor within FIELD_GROUP_MAX_DEPTH levels that holds no other
+ * typeable input. Null if the input shares its form with other fields.
+ */
+const getSoleFieldGroup = (input: HTMLInputElement): HTMLElement | null => {
+    const form = input.closest("form");
+    if (form) return countTypeableInputs(form) === 1 ? form : null;
+    let group: HTMLElement | null = null;
+    let node = input.parentElement;
+    for (let depth = 0; node && node !== document.body && depth < FIELD_GROUP_MAX_DEPTH; depth++) {
+        if (countTypeableInputs(node) !== 1) break;
+        group = node;
+        node = node.parentElement;
+    }
+    return group;
+};
 
 /**
  * Elements whose text doesn't describe the field next to them: links and
@@ -494,6 +561,10 @@ const getExclusionReason = (input: HTMLInputElement): string | null => {
         ? `${(inputContainer as HTMLElement).id || ""} ${(inputContainer as HTMLElement).className || ""}`
         : null;
 
+    const autocompleteTokens = (input.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/);
+    const nonMfaToken = autocompleteTokens.find((token) => NON_MFA_AUTOCOMPLETE_TOKEN.test(token));
+    if (nonMfaToken) return `autocomplete is "${nonMfaToken}"`;
+
     const nonMfa =
         found("field attributes (name, id, class, placeholder, aria-label, data-*)", inputText, EXCLUSION_PATTERNS) ??
         found("label", inputLabel?.textContent, EXCLUSION_PATTERNS) ??
@@ -514,7 +585,7 @@ const getExclusionReason = (input: HTMLInputElement): string | null => {
 
     const oobDescribedById = input.getAttribute("aria-describedby");
     if (oobDescribedById) {
-        const describedBy = document.getElementById(oobDescribedById);
+        const describedBy = getRoot(input).getElementById(oobDescribedById);
         const described = foundOob("aria-describedby text", describedBy?.textContent);
         if (described) return described;
     }
@@ -561,6 +632,14 @@ const getExclusionReason = (input: HTMLInputElement): string | null => {
     if (form) {
         const masked = findMaskedDestination(getTextBefore(form, 1000));
         if (masked) return `text before the form matched "${masked}"`;
+    }
+
+    // A heading like "Check your inbox" above a form that holds only the code
+    // field says the code was delivered, even with one-time-code set.
+    const group = getSoleFieldGroup(input);
+    if (group) {
+        const delivery = findPattern(getTextBefore(group, 500), OOB_DELIVERY_PATTERNS);
+        if (delivery) return `text before the field's group matched "${delivery}"`;
     }
 
     return null;
@@ -668,7 +747,7 @@ const calculateConfidence = (input: HTMLInputElement): number => {
     // Check aria-describedby text
     const describedById = input.getAttribute("aria-describedby");
     if (describedById) {
-        const describedBy = document.getElementById(describedById);
+        const describedBy = getRoot(input).getElementById(describedById);
         if (describedBy && matchesPattern(describedBy.textContent, MFA_LABEL_PATTERNS)) {
             confidence += 0.15;
         }
@@ -691,14 +770,14 @@ const calculateConfidence = (input: HTMLInputElement): number => {
     // The wording may also sit just above the form rather than inside it
     // (app.standardnotes.com's challenge modal puts "Please enter your
     // two-factor authentication code." before a form holding only the input).
-    const form = input.closest("form");
+    // With no form, the input's field group stands in for it (x.com).
+    const group = getSoleFieldGroup(input);
     if (
-        form &&
+        group &&
         input.autocomplete !== "username" &&
         input.autocomplete !== "email" &&
-        countTypeableInputs(form) === 1 &&
-        (matchesPattern((form.textContent || "").slice(0, 1500), MFA_LABEL_PATTERNS) ||
-            matchesPattern(getTextBefore(form, 500), MFA_LABEL_PATTERNS))
+        (matchesPattern((group.textContent || "").slice(0, 1500), MFA_LABEL_PATTERNS) ||
+            matchesPattern(getTextBefore(group, 500), MFA_LABEL_PATTERNS))
     ) {
         confidence += 0.25;
     }
@@ -730,7 +809,7 @@ const calculateConfidence = (input: HTMLInputElement): number => {
 const findLabelForInput = (input: HTMLInputElement): HTMLLabelElement | null => {
     // Check for explicit label via for attribute
     if (input.id) {
-        const label = document.querySelector(`label[for="${input.id}"]`);
+        const label = getRoot(input).querySelector(`label[for="${CSS.escape(input.id)}"]`);
         if (label) return label as HTMLLabelElement;
     }
 
@@ -752,10 +831,27 @@ const SCANNED_TYPES = new Set(["text", "tel", "number"]);
  * attribute (login.siteground.com uses type="input", issue #73) counts as
  * the text input the browser renders it as.
  */
-const getScannedInputs = (selector: string): HTMLInputElement[] =>
-    Array.from(document.querySelectorAll<HTMLInputElement>(selector)).filter((input) =>
-        SCANNED_TYPES.has(input.type)
-    );
+const getScannedInputs = (): HTMLInputElement[] =>
+    collectInputs(document).filter((input) => SCANNED_TYPES.has(input.type));
+
+/**
+ * Every input under root in document order, including those inside open
+ * shadow roots (Authentik renders its code field in a Lit component's
+ * shadow DOM), which querySelectorAll doesn't reach.
+ */
+const collectInputs = (root: Document | ShadowRoot, out: HTMLInputElement[] = []): HTMLInputElement[] => {
+    for (const el of Array.from(root.querySelectorAll("*"))) {
+        if (el instanceof HTMLInputElement) out.push(el);
+        if (el.shadowRoot) collectInputs(el.shadowRoot, out);
+    }
+    return out;
+};
+
+/** The document or shadow root the input lives in, for id lookups. */
+const getRoot = (input: HTMLInputElement): Document | ShadowRoot => {
+    const root = input.getRootNode();
+    return root instanceof ShadowRoot ? root : document;
+};
 
 /**
  * How many levels up two adjacent boxes may sit below their shared ancestor.
@@ -811,7 +907,7 @@ const looksLikeDigitBoxes = (group: HTMLInputElement[]): boolean => {
  * group looks like digit boxes, so six ordinary text fields never do.
  */
 const detectSplitInputs = (): MFAFieldDetection | null => {
-    const allInputs = getScannedInputs("input").filter(
+    const allInputs = getScannedInputs().filter(
         (input) =>
             (input.maxLength === 1 || input.maxLength < 0) &&
             !!input.offsetParent && // Skip hidden inputs
@@ -870,7 +966,7 @@ export const detectMFAFields = (): MFAFieldDetection[] => {
     }
 
     // Then check single inputs
-    const inputs = getScannedInputs("input");
+    const inputs = getScannedInputs();
 
     inputs.forEach((input) => {
         // Skip hidden inputs

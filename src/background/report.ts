@@ -87,8 +87,9 @@ export const startProblemReport = async (
         const scriptable = { ...tab, id: tab.id };
         const target = reportTargetFor(source);
         let result = await collectFromPage(scriptable, target, target === "none" ? 0 : frameId ?? 0);
-        // The content script only runs in the top frame; for a field inside an
-        // iframe, fall back to the top frame's view of the page
+        // If no content script answers in the field's frame (a frame it can't
+        // run in, or one that loaded before an update), fall back to the top
+        // frame's view of the page
         if ("unavailable" in result && frameId) result = await collectFromPage(scriptable, "none", 0);
         if ("page" in result) {
             page = result.page;

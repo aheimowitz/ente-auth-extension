@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>44. Proton: split boxes with a divider and numbered aria-labels</title>
+    <link rel="stylesheet" href="_shared.css" />
+    <style>
+        .pt-group { display: flex; gap: 6px; align-items: center; }
+        .pt-group input { width: 40px; text-align: center; }
+        .pt-spacer { width: 12px; }
+    </style>
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>44. Proton: split boxes with a divider and numbered aria-labels</h1>
+    <div class="expect yes">Should show icon &mdash; Proton's TOTP input</div>
+
+    <form>
+        <h2>Two-factor authentication</h2>
+        <p>Enter the code from your authenticator app.</p>
+        <div class="flex pt-group" dir="ltr" role="group">
+            <input type="tel" inputmode="numeric" autocomplete="one-time-code" aria-label="Enter verification code. Digit 1." />
+            <input type="tel" inputmode="numeric" autocomplete="off" aria-label="Digit 2." />
+            <input type="tel" inputmode="numeric" autocomplete="off" aria-label="Digit 3." />
+            <div class="pt-spacer"></div>
+            <input type="tel" inputmode="numeric" autocomplete="off" aria-label="Digit 4." />
+            <input type="tel" inputmode="numeric" autocomplete="off" aria-label="Digit 5." />
+            <input type="tel" inputmode="numeric" autocomplete="off" aria-label="Digit 6." />
+        </div>
+        <button type="submit">Authenticate</button>
+    </form>
+
+    <p class="hint">
+        Modeled on ProtonMail/WebClients TotpInput.tsx. No maxlength anywhere, so the boxes
+        only count as split when they look like digit boxes.
+    </p>
+</body>
+</html>

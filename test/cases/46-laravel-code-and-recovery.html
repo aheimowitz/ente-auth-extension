@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>46. Laravel Fortify: code field with a hidden recovery-code field in the same form</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>46. Laravel Fortify: code field with a hidden recovery-code field in the same form</h1>
+    <div class="expect yes">Should show icon on the code field, not the recovery field</div>
+
+    <form method="POST" action="#">
+        <p>Please confirm access to your account by entering the authentication code provided by your authenticator application.</p>
+        <div x-show="! recovery">
+            <label for="code">Code</label>
+            <input id="code" class="single" type="text" inputmode="numeric" name="code" autofocus autocomplete="one-time-code" />
+        </div>
+        <div x-show="recovery" style="display: none;">
+            <label for="recovery_code">Recovery Code</label>
+            <input id="recovery_code" type="text" name="recovery_code" autocomplete="one-time-code" />
+        </div>
+        <button type="button">Use a recovery code</button>
+        <button type="submit">Log in</button>
+    </form>
+
+    <p class="hint">
+        From laravel/jetstream's two-factor-challenge.blade.php. Both fields carry
+        one-time-code; the recovery field is hidden until "Use a recovery code" is clicked.
+    </p>
+</body>
+</html>

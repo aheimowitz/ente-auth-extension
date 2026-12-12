@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>25. Microsoft sign-in: authenticator code field named "otc"</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>25. Microsoft sign-in: authenticator code field named "otc"</h1>
+    <div class="expect yes">Should show icon &mdash; Microsoft's verification code step</div>
+
+    <form name="f1" method="post" action="#">
+        <div id="idDiv_SAOTCC_Title" role="heading" aria-level="1">Enter code</div>
+        <div id="idDiv_SAOTCC_Description">Enter the code displayed in the Microsoft Authenticator app on your mobile device</div>
+        <div class="form-group">
+            <input type="tel" name="otc" id="idTxtBx_SAOTCC_OTC" maxlength="6" class="form-control" aria-required="true"
+                autocomplete="off" placeholder="Code" aria-label="Code" aria-labelledby="idDiv_SAOTCC_Title" />
+        </div>
+        <label><input type="checkbox" name="rememberMFA" id="idChkBx_SAOTCC_TD" /> Don't ask again for 90 days</label>
+        <input type="submit" id="idSubmit_SAOTCC_Continue" value="Verify" />
+        <a href="#" id="signInAnotherWay">I can't use my Microsoft Authenticator app right now</a>
+    </form>
+
+    <p class="hint">
+        Markup from login.microsoftonline.com's "Enter code" step, as reproduced in public
+        phishing-kit captures (SEKOIA-IO/Community). maxlength comes from otcLength and can
+        be 8. The field is generic ("Code", type="tel"); "otc" in the name carries most of
+        the signal.
+    </p>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>37. Email code with "check your inbox" above the form</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>37. Email code with "check your inbox" above the form</h1>
+    <div class="expect no">Should NOT show icon &mdash; the code was emailed</div>
+
+    <div class="card">
+        <h2>Check your inbox</h2>
+        <p>Enter the verification code we emailed to you. It expires in 10 minutes.</p>
+        <form>
+            <input type="text" class="single" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Verification code" />
+            <button type="submit">Continue</button>
+        </form>
+    </div>
+
+    <p class="hint">
+        Mirror of case 24 for an emailed code: the out-of-band wording sits before the form,
+        and one-time-code on the input skips the nearby phrase scan.
+    </p>
+</body>
+</html>

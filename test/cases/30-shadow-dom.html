@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>30. 2FA field inside a web component's shadow DOM (Authentik)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>30. 2FA field inside a web component's shadow DOM (Authentik)</h1>
+    <div class="expect yes">Should show icon &mdash; the field lives in an open shadow root</div>
+
+    <ak-flow-executor>
+        <ak-stage-authenticator-validate-code></ak-stage-authenticator-validate-code>
+    </ak-flow-executor>
+
+    <p class="hint">
+        Modeled on goauthentik's AuthenticatorValidateStageCode.ts: Lit components render the
+        form inside shadow roots (Reddit's faceplate inputs reportedly do too). The detector
+        walks open shadow roots, since document.querySelectorAll doesn't reach into them.
+    </p>
+    <script>
+        customElements.define("ak-stage-authenticator-validate-code", class extends HTMLElement {
+            constructor() {
+                super();
+                this.attachShadow({ mode: "open" }).innerHTML = `
+                    <form class="pf-c-form">
+                        <label class="pf-c-form__label" for="validation-code-input">Authentication code</label>
+                        <input id="validation-code-input" type="text" name="code" inputmode="numeric" pattern="[0-9]*"
+                            placeholder="Type an authentication code..." autocomplete="one-time-code"
+                            class="pf-c-form-control pf-m-monospace" required />
+                        <button type="submit" class="pf-c-button pf-m-primary">Continue</button>
+                    </form>`;
+            }
+        });
+    </script>
+</body>
+</html>

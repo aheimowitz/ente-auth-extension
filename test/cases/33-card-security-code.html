@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>33. Card security code (CVV/CVC) at checkout</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>33. Card security code (CVV/CVC) at checkout</h1>
+    <div class="expect no">Should NOT show icon &mdash; this is a card's CVC, labelled "Security code"</div>
+
+    <form class="checkout">
+        <h2>Payment</h2>
+        <label for="cc-number">Card number</label>
+        <input id="cc-number" name="cardnumber" type="text" inputmode="numeric" autocomplete="cc-number" maxlength="19" />
+        <label for="cc-exp">Expiration date (MM / YY)</label>
+        <input id="cc-exp" name="exp-date" type="text" inputmode="numeric" autocomplete="cc-exp" maxlength="7" />
+        <label for="cc-csc">Security code</label>
+        <input id="cc-csc" name="cvc" class="single" type="text" inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]*" />
+        <button type="submit">Pay now</button>
+    </form>
+
+    <p class="hint">
+        Checkouts commonly label the CVC "Security code", which is also an MFA label pattern.
+        inputmode="numeric" and maxlength="4" add to the score.
+    </p>
+</body>
+</html>

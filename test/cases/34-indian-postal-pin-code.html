@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>34. Indian postal PIN code (6 digits)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>34. Indian postal PIN code (6 digits)</h1>
+    <div class="expect no">Should NOT show icon &mdash; this is a postal code</div>
+
+    <form class="address">
+        <h2>Delivery address</h2>
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" autocomplete="name" />
+        <label for="addr">Flat, house no., building</label>
+        <input id="addr" name="address1" type="text" autocomplete="address-line1" />
+        <label for="pincode">PIN code</label>
+        <input id="pincode" name="pincode" class="single" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="6-digit PIN code" />
+        <label for="city">Town/City</label>
+        <input id="city" name="city" type="text" autocomplete="address-level2" />
+        <button type="submit">Use this address</button>
+    </form>
+
+    <p class="hint">
+        Indian addresses use a 6-digit "PIN code". "pincode" is an MFA attribute pattern and
+        inputmode numeric + maxlength 6 is the strongest numeric signal, so this scores high.
+    </p>
+</body>
+</html>

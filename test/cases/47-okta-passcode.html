@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>47. Okta Identity Engine: Google Authenticator passcode</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>47. Okta Identity Engine: Google Authenticator passcode</h1>
+    <div class="expect yes">Should show icon &mdash; Okta's authenticator step</div>
+
+    <main data-se="auth-container">
+        <form method="POST" action="#" data-se="o-form" class="ion-form o-form">
+            <div class="o-form-content">
+                <h2 class="okta-form-title o-form-head">Verify with Google Authenticator</h2>
+                <div class="okta-form-subtitle o-form-explain">Enter the temporary code generated in your Google Authenticator app</div>
+                <div class="o-form-fieldset-container">
+                    <label for="input54">Enter code</label>
+                    <span class="o-form-input-name-credentials.passcode">
+                        <input type="text" name="credentials.passcode" id="input54" class="single" value="" autocomplete="off" />
+                    </span>
+                </div>
+            </div>
+            <input class="button button-primary" type="submit" value="Verify" data-type="save" />
+        </form>
+    </main>
+
+    <p class="hint">
+        Field names from teams-for-linux ADR 028 (credentials.passcode / credentials.totp);
+        autocomplete="off" is deliberate (okta-signin-widget#1119). Form layout unverified.
+    </p>
+</body>
+</html>

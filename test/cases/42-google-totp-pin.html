@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>42. Google 2-Step Verification: authenticator code (totpPin)</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>42. Google 2-Step Verification: authenticator code (totpPin)</h1>
+    <div class="expect yes">Should show icon &mdash; Google's authenticator step</div>
+
+    <div>
+        <h2><span>2-Step Verification</span></h2>
+        <div><span>To help keep your account safe, Google wants to make sure it's really you trying to sign in</span></div>
+    </div>
+    <form method="post" novalidate>
+        <div id="c4">Get a verification code from the <strong>Google Authenticator</strong> app</div>
+        <div class="rFrNMe">
+            <div class="aCsJod oJeWuf">
+                <input type="tel" pattern="[0-9 ]*" class="whsOnd zHQkBf single" jsname="YPqjbf" autocomplete="off" tabindex="0"
+                    aria-label="Enter code" name="totpPin" id="totpPin" dir="ltr" spellcheck="false" autocapitalize="off"
+                    autocorrect="off" aria-describedby="c4" />
+                <div jsname="LwH6nd" class="AxOyFc snByac" aria-hidden="true">Enter code</div>
+            </div>
+        </div>
+        <label><input type="checkbox" name="TrustDevice" id="dontAskAgain" checked /> Don't ask again on this device</label>
+        <button type="button">Try another way</button>
+        <button type="submit">Next</button>
+    </form>
+
+    <p class="hint">
+        Captured from accounts.google.com/v3/signin/challenge/totp (bramble-sh/bramble fixture
+        google-totp.html). No maxlength, inputmode or one-time-code; the code may contain a space.
+    </p>
+</body>
+</html>

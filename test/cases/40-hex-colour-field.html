@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>40. 6-character hex colour field on a settings page</title>
+    <link rel="stylesheet" href="_shared.css" />
+</head>
+<body>
+    <a class="back" href="../index.html">&larr; Back to index</a>
+    <h1>40. 6-character hex colour field on a settings page</h1>
+    <div class="expect no">Should NOT show icon &mdash; a colour value</div>
+
+    <form class="edit_integration" action="#" method="post">
+        <h2>Display information</h2>
+        <label for="integration_bgcolor">Badge background color</label>
+        <span>#</span>
+        <input type="text" name="integration[bgcolor]" id="integration_bgcolor" class="single" maxlength="6"
+            value="1f883d" autocomplete="off" spellcheck="false" />
+        <p>The hex value of the badge background color. Two-factor authentication must be enabled to change app settings.</p>
+        <button type="submit">Save changes</button>
+    </form>
+
+    <p class="hint">
+        1Password filled TOTP codes into this GitHub field (1password.community discussion
+        579794). maxlength 6 scores, and the 2FA mention in the help text, inside a
+        single-field form, adds the form-context signal.
+    </p>
+</body>
+</html>
