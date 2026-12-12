@@ -33,33 +33,6 @@ export const getBuiltInMappings = (): Record<string, string[]> => {
 };
 
 /**
- * Common two-part ccTLD second-level domains (e.g. .co.uk, .com.au, .edu.sg).
- */
-const SECOND_LEVEL_DOMAINS = new Set([
-    "co", "com", "org", "net", "edu", "gov", "ac", "ne", "or", "go", "gen", "firm", "ind", "ltd", "me", "asso"
-]);
-
-/**
- * Extract the base domain from a hostname.
- * e.g., "accounts.google.com" -> "google.com"
- *       "sub.evil.co.uk" -> "evil.co.uk"
- */
-const getBaseDomain = (hostname: string): string => {
-    const parts = hostname.split(".");
-    if (parts.length <= 2) return hostname;
-
-    const tld = parts[parts.length - 1]!;
-    const sld = parts[parts.length - 2]!;
-
-    // If ccTLD (2 chars) and known second-level domain (e.g. co.uk, com.au)
-    if (tld.length === 2 && SECOND_LEVEL_DOMAINS.has(sld)) {
-        return parts.length >= 3 ? parts.slice(-3).join(".") : hostname;
-    }
-
-    return parts.slice(-2).join(".");
-};
-
-/**
  * Normalize issuer name for comparison.
  */
 const normalizeIssuer = (issuer: string): string => {
@@ -108,9 +81,6 @@ export const matchCodesToDomain = (
     domain: string
 ): DomainMatch[] => {
     const hostname = domain.toLowerCase();
-    const baseDomain = getBaseDomain(hostname);
-    const domainName = baseDomain.split(".")[0]!;
-    const normalizedDomainName = normalizeIssuer(domainName);
     const matches: DomainMatch[] = [];
 
     for (const code of codes) {
@@ -141,9 +111,9 @@ export const matchCodesToDomain = (
 
         // 1. Exact match (confidence: 1.0)
         if (confidence === 0) {
-            if (issuer === hostname || issuer === baseDomain) {
+            if (issuer === hostname) {
                 confidence = 1.0;
-            } else if (domainMatches(hostname, issuer)) {
+            } else if (issuer.includes(".") && domainMatches(hostname, issuer)) {
                 // If issuer itself is a domain (e.g., "example.com") and hostname is a subdomain
                 confidence = 0.95;
             }
@@ -173,8 +143,7 @@ export const matchCodesToDomain = (
                 for (const knownDomain of knownDomains) {
                     const matchesExact = hostname === knownDomain;
                     const matchesSubdomain = hostname.endsWith(`.${knownDomain}`);
-                    const matchesBase = baseDomain === knownDomain;
-                    if (matchesExact || matchesSubdomain || matchesBase) {
+                    if (matchesExact || matchesSubdomain) {
                         confidence = 0.95;
                         break;
                     }
@@ -189,16 +158,9 @@ export const matchCodesToDomain = (
             }
         }
 
-        // 3. Registrable domain match (confidence: 0.85)
-        // Matches if:
-        // - Hostname matches the base domain or is a subdomain of it,
-        //   and the normalized issuer exactly matches the normalized registrable domain name
-        //   (e.g., issuer "Vaultwarden" matches "vaultwarden.org" or "vault.vaultwarden.org")
-        if (confidence === 0 && normalizedIssuer.length >= 3) {
-            if (normalizedIssuer === normalizedDomainName) {
-                confidence = 0.85;
-            }
-        }
+        // A bare issuer name is not a domain authorization. Same-label domains
+        // under different suffixes can belong to unrelated parties. Unknown
+        // issuers need a full-domain issuer or an explicit custom mapping.
 
         // Require a strict minimum confidence threshold (>= 0.8) for any autofill suggestion
         if (confidence >= MIN_MATCH_CONFIDENCE) {

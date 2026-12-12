@@ -140,6 +140,19 @@ With "Auto-fill single match" on, a single matching code is filled automatically
 
 Duckey matches codes to websites using each code's issuer name, built-in domain mappings for common services, and any custom mappings you add in settings.
 
+
+### Domain matching and automatic filling
+
+New installs require you to choose a code and submit the form yourself. You can
+opt into automatic filling and submission in Settings; automatic filling runs
+only on HTTPS pages. Existing explicit preferences are preserved.
+
+Matching uses the bundled service-domain mappings, an issuer that is itself a
+full domain, or a custom domain mapping you save. A bare issuer name is not enough
+to authorize a same-name domain under another suffix. For unfamiliar services,
+choose a code manually or add its trusted domain in Settings → Domain Mappings.
+
+
 ## Privacy
 
 Duckey has no analytics or tracking, and it only talks to the Ente server you sign in to. See [PRIVACY.md](PRIVACY.md) for details.

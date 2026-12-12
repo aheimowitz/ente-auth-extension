@@ -281,22 +281,22 @@ const AutofillStep: React.FC<{ settings: ExtensionSettings; save: SaveFn }> = ({
                 <ChoiceCard
                     selected={mode === "fast"}
                     title="Fast"
-                    badge="Default"
                     description="When exactly one code matches, fill it and submit the form automatically."
                     onSelect={() => save({ autoFillSingleMatch: true, autoSubmit: true })}
                 />
                 <ChoiceCard
                     selected={mode === "careful"}
                     title="Careful"
+                    badge="Default"
                     description="Show the matching codes so you pick one, then press the site's button yourself."
                     onSelect={() => save({ autoFillSingleMatch: false, autoSubmit: false })}
                 />
             </div>
 
             <div className="welcome-callout">
-                Matching goes by the site's name, so a look-alike phishing site can match too. A code lasts about
-                30 seconds and is useless without your password, but a phishing page that already has your password
-                could use it. <strong>Careful</strong> gives you a chance to check the address first.
+                Duckey matches known service domains, full-domain issuers, and custom mappings you save.
+                An unfamiliar issuer needs a custom mapping before it can match a site.
+                Check the address before filling a code. Automatic filling only runs on HTTPS pages.
             </div>
 
             <button className="welcome-disclosure" onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails}>
