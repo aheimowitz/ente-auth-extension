@@ -15,34 +15,41 @@ import { decryptBox, encryptBox, encryptMetadataJSON, generateKey } from "@share
 import type { Code, CodeFormData } from "@shared/types";
 import { getToken, getMasterKey, isUnlocked } from "./auth";
 import { codesStorage, settingsStorage } from "./storage";
+import { commitVaultWrite, isCurrentVaultSession, vaultGeneration } from "./vault-session";
 
 // The sync currently running, if any. getCodes joins it instead of starting a
 // second network fetch (e.g. the popup's GET_CODES right after UNLOCK, which
 // already kicked off a sync). syncCodes itself always fetches fresh, since
 // callers after an add/edit/delete need data that includes their change.
-let inFlightSync: Promise<Code[]> | null = null;
+let inFlightSync: { generation: number; promise: Promise<Code[]> } | null = null;
 
 /**
  * Sync codes from remote.
  */
 export const syncCodes = (): Promise<Code[]> => {
-    const run = doSyncCodes();
-    inFlightSync = run;
+    const generation = vaultGeneration();
+    const run = doSyncCodes(generation);
+    const pending = { generation, promise: run };
+    inFlightSync = pending;
     const clear = () => {
-        if (inFlightSync === run) inFlightSync = null;
+        if (inFlightSync === pending) inFlightSync = null;
     };
     run.then(clear, clear);
     return run;
 };
 
 /** Join a sync already in progress, or start one. */
-const syncOrJoin = (): Promise<Code[]> => inFlightSync ?? syncCodes();
+const syncOrJoin = (generation: number): Promise<Code[]> => {
+    if (!isCurrentVaultSession(generation)) return Promise.resolve([]);
+    return inFlightSync?.generation === generation ? inFlightSync.promise : syncCodes();
+};
 
-const doSyncCodes = async (): Promise<Code[]> => {
+const doSyncCodes = async (generation: number): Promise<Code[]> => {
+    if (!isCurrentVaultSession(generation)) return [];
     const token = await getToken();
     const masterKey = await getMasterKey();
 
-    if (!token || !masterKey) {
+    if (!token || !masterKey || !isCurrentVaultSession(generation)) {
         console.log("Cannot sync: not logged in or vault locked");
         return [];
     }
@@ -51,20 +58,19 @@ const doSyncCodes = async (): Promise<Code[]> => {
         console.log("Syncing codes from remote...");
         const { codes, timeOffset } = await getAuthCodes(token, masterKey);
 
-        // Cache the codes
-        await codesStorage.setCodes(codes);
-
-        // Store time offset for OTP generation
-        if (timeOffset !== undefined) {
-            await codesStorage.setTimeOffset(timeOffset);
-        }
-
-        // Update sync timestamp
-        await codesStorage.setSyncTimestamp(Date.now());
-
-        console.log(`Synced ${codes.length} codes`);
-        return codes;
+        // A lock/logout invalidates this generation immediately. Serialize the
+        // write with clearing so even an already-started storage.set finishes
+        // before the lock can report success.
+        const committed = await commitVaultWrite(generation, async () => {
+            await codesStorage.setCodes(codes);
+            if (timeOffset !== undefined) {
+                await codesStorage.setTimeOffset(timeOffset);
+            }
+            await codesStorage.setSyncTimestamp(Date.now());
+        });
+        return committed && isCurrentVaultSession(generation) ? codes : [];
     } catch (e) {
+        if (!isCurrentVaultSession(generation)) return [];
         console.error("Failed to sync codes:", e);
         throw e;
     }
@@ -74,7 +80,14 @@ const doSyncCodes = async (): Promise<Code[]> => {
  * Get cached codes, syncing if necessary.
  */
 export const getCodes = async (forceSync = false): Promise<Code[]> => {
-    if (!(await isUnlocked())) {
+    const generation = vaultGeneration();
+    if (!isCurrentVaultSession(generation)) return [];
+    const codes = await getCodesForSession(forceSync, generation);
+    return isCurrentVaultSession(generation) ? codes : [];
+};
+
+const getCodesForSession = async (forceSync: boolean, generation: number): Promise<Code[]> => {
+    if (!(await isUnlocked()) || !isCurrentVaultSession(generation)) {
         return [];
     }
 
@@ -87,7 +100,7 @@ export const getCodes = async (forceSync = false): Promise<Code[]> => {
 
     if (needsSync) {
         try {
-            return await syncOrJoin();
+            return await syncOrJoin(generation);
         } catch {
             // Fall back to cached codes if sync fails
             const cached = await codesStorage.getCodes();
@@ -102,7 +115,7 @@ export const getCodes = async (forceSync = false): Promise<Code[]> => {
     // auth state before sync completes
     if (!cached || cached.length === 0) {
         try {
-            return await syncOrJoin();
+            return await syncOrJoin(generation);
         } catch {
             return [];
         }

@@ -5,6 +5,7 @@ import { deriveKey, decryptBoxBytes, decryptBox, encryptBox, generateSalt, fromB
 import { clearPopupState } from "@shared/popup-draft";
 import type { AuthState, KeyAttributes } from "@shared/types";
 import { authStorage, clearAccountData, codesStorage, pinStorage } from "./storage";
+import { commitVaultWrite, isCurrentVaultSession, transitionVaultSession, vaultGeneration } from "./vault-session";
 
 // Argon2id interactive parameters — fast enough for UX, slow enough for brute-force cost
 const PIN_OPS_LIMIT = 2; // crypto_pwhash_OPSLIMIT_INTERACTIVE
@@ -14,6 +15,8 @@ const PIN_MEM_LIMIT = 67108864; // crypto_pwhash_MEMLIMIT_INTERACTIVE (64 MB)
  * Get the current authentication state.
  */
 export const getAuthState = async (): Promise<AuthState> => {
+    const generation = vaultGeneration();
+    if (!isCurrentVaultSession(generation)) return { isLoggedIn: false, isUnlocked: false, hasPIN: false };
     const [token, masterKey, email, hasPINValue, isLockOnRestart, isPinReady] = await Promise.all([
         authStorage.getToken(),
         authStorage.getMasterKey(),
@@ -25,9 +28,10 @@ export const getAuthState = async (): Promise<AuthState> => {
 
     const pinRequiresPassword = hasPINValue && isLockOnRestart && !isPinReady;
 
+    const current = isCurrentVaultSession(generation);
     return {
-        isLoggedIn: !!token,
-        isUnlocked: !!masterKey,
+        isLoggedIn: current && !!token,
+        isUnlocked: current && !!masterKey,
         email,
         hasPIN: hasPINValue,
         pinRequiresPassword,
@@ -41,17 +45,23 @@ export const getAuthState = async (): Promise<AuthState> => {
 export const login = async (
     token: string,
     keyAttributes: KeyAttributes,
-    email: string
+    email: string,
+    masterKey?: string
 ): Promise<void> => {
-    await authStorage.setToken(token);
-    await authStorage.setKeyAttributes(keyAttributes);
-    await authStorage.setEmail(email);
+    await transitionVaultSession(async () => {
+        await clearAccountData();
+        await authStorage.setToken(token);
+        await authStorage.setKeyAttributes(keyAttributes);
+        await authStorage.setEmail(email);
+        if (masterKey) await authStorage.setMasterKey(masterKey);
+    });
 };
 
 /**
  * Unlock the vault by deriving the master key from the password.
  */
 export const unlock = async (password: string): Promise<boolean> => {
+    const generation = vaultGeneration();
     const keyAttributes = await authStorage.getKeyAttributes();
     if (!keyAttributes) {
         throw new Error("No key attributes found. Please log in first.");
@@ -80,15 +90,13 @@ export const unlock = async (password: string): Promise<boolean> => {
         // Verify by checking against the hash (optional, depends on backend)
         // For now, we assume successful decryption means correct password
 
-        await authStorage.setMasterKey(masterKey);
-        await pinStorage.resetFailedAttempts();
-
-        // If PIN is configured with lockOnRestart, restore the in-memory session PIN
-        if (await pinStorage.isLockOnRestart()) {
-            await restoreSessionPin(masterKey);
-        }
-
-        return true;
+        return await commitVaultWrite(generation, async () => {
+            await authStorage.setMasterKey(masterKey);
+            await pinStorage.resetFailedAttempts();
+            if (await pinStorage.isLockOnRestart()) {
+                await restoreSessionPin(masterKey);
+            }
+        });
     } catch (e) {
         console.error("Failed to unlock:", e);
         return false;
@@ -120,16 +128,18 @@ export const restoreSessionPin = async (masterKey: string): Promise<void> => {
  * Lock the vault (clear session data but keep credentials).
  */
 export const lock = async (): Promise<void> => {
-    await authStorage.clearMasterKey();
-    await codesStorage.clearCodes();
-    await clearPopupState();
+    await transitionVaultSession(async () => {
+        await authStorage.clearMasterKey();
+        await codesStorage.clearCodes();
+        await clearPopupState();
+    });
 };
 
 /**
  * Log out (clear all account data, keeping device settings).
  */
 export const logout = async (): Promise<void> => {
-    await clearAccountData();
+    await transitionVaultSession(clearAccountData);
 };
 
 /**
@@ -170,6 +180,7 @@ export const MAX_PIN_ATTEMPTS = 5;
  * while on disk the PIN is wrapped with masterKey so master password is required after restart.
  */
 export const setPin = async (pin: string, lockOnRestart: boolean = false): Promise<void> => {
+    const generation = vaultGeneration();
     const masterKey = await authStorage.getMasterKey();
     if (!masterKey) throw new Error("Vault must be unlocked to set a PIN");
 
@@ -179,18 +190,18 @@ export const setPin = async (pin: string, lockOnRestart: boolean = false): Promi
 
     const wrappedPin = await encryptBox(await stringToB64(pin), masterKey);
 
-    if (lockOnRestart) {
-        await pinStorage.setPinData(encryptedData, nonce, salt, true, wrappedPin);
-    } else {
-        await pinStorage.setPinData(encryptedData, nonce, salt, false, wrappedPin);
-    }
-    await authStorage.setMasterKey(masterKey);
+    const committed = await commitVaultWrite(generation, async () => {
+        await pinStorage.setPinData(encryptedData, nonce, salt, lockOnRestart, wrappedPin);
+        await authStorage.setMasterKey(masterKey);
+    });
+    if (!committed) throw new Error("Vault state changed. Please try again.");
 };
 
 /**
  * Toggle the require-password-on-restart setting without changing the PIN.
  */
 export const setPinLockOnRestart = async (lockOnRestart: boolean): Promise<void> => {
+    const generation = vaultGeneration();
     const masterKey = await authStorage.getMasterKey();
     if (!masterKey) throw new Error("Vault must be unlocked");
 
@@ -204,19 +215,24 @@ export const setPinLockOnRestart = async (lockOnRestart: boolean): Promise<void>
         }
     }
 
-    await pinStorage.setLockOnRestart(lockOnRestart);
-    await authStorage.setMasterKey(masterKey);
+    const committed = await commitVaultWrite(generation, async () => {
+        await pinStorage.setLockOnRestart(lockOnRestart);
+        await authStorage.setMasterKey(masterKey);
+    });
+    if (!committed) throw new Error("Vault state changed. Please try again.");
 };
 
 /**
  * Remove the PIN. The vault remains unlocked; only the stored PIN data is cleared.
  */
 export const removePin = async (): Promise<void> => {
-    await pinStorage.clearPinData();
-    const masterKey = await authStorage.getMasterKey();
-    if (masterKey) {
-        await authStorage.setMasterKey(masterKey);
-    }
+    const generation = vaultGeneration();
+    const committed = await commitVaultWrite(generation, async () => {
+        await pinStorage.clearPinData();
+        const masterKey = await authStorage.getMasterKey();
+        if (masterKey) await authStorage.setMasterKey(masterKey);
+    });
+    if (!committed) throw new Error("Vault state changed. Please try again.");
 };
 
 // Serialize PIN unlock attempts so concurrent calls cannot bypass the failed-attempt check
@@ -229,25 +245,27 @@ let pinUnlockQueue: Promise<unknown> = Promise.resolve();
 export const unlockWithPin = (
     pin: string
 ): Promise<{ success: boolean; error?: string; lockedOut?: boolean }> => {
-    const next = pinUnlockQueue.then(() => unlockWithPinInternal(pin));
+    const generation = vaultGeneration();
+    const next = pinUnlockQueue.then(() => unlockWithPinInternal(pin, generation));
     pinUnlockQueue = next.catch(() => {});
     return next;
 };
 
 const unlockWithPinInternal = async (
-    pin: string
+    pin: string,
+    generation: number
 ): Promise<{ success: boolean; error?: string; lockedOut?: boolean }> => {
+    const cancelled = { success: false, error: "Vault state changed. Please try again." };
+    if (!isCurrentVaultSession(generation)) return cancelled;
     const pinData = await pinStorage.getPinData();
+    if (!isCurrentVaultSession(generation)) return cancelled;
     if (!pinData) return { success: false, error: "No PIN configured" };
 
     const failed = await pinStorage.getFailedAttempts();
+    if (!isCurrentVaultSession(generation)) return cancelled;
     if (failed >= MAX_PIN_ATTEMPTS) {
-        await pinStorage.clearPinData();
-        return {
-            success: false,
-            error: "Too many incorrect attempts. PIN disabled. Please unlock with your password.",
-            lockedOut: true,
-        };
+        await commitVaultWrite(generation, () => pinStorage.clearPinData());
+        return { success: false, error: "Too many incorrect attempts. Please unlock with your password.", lockedOut: true };
     }
 
     try {
@@ -256,25 +274,29 @@ const unlockWithPinInternal = async (
             { encryptedData: pinData.encryptedData, nonce: pinData.nonce },
             pinKey
         );
-        await authStorage.setMasterKey(masterKey);
-        await pinStorage.resetFailedAttempts();
-        return { success: true };
-    } catch {
-        const nextAttempts = await pinStorage.incrementFailedAttempts();
-        const remaining = MAX_PIN_ATTEMPTS - nextAttempts;
-        if (remaining <= 0) {
-            await pinStorage.clearPinData();
+        const committed = await commitVaultWrite(generation, async () => {
+            await authStorage.setMasterKey(masterKey);
             await pinStorage.resetFailedAttempts();
-            return {
-                success: false,
-                error: "Too many incorrect attempts. PIN disabled. Please unlock with your password.",
-                lockedOut: true,
-            };
-        }
-        return {
-            success: false,
-            error: `Incorrect PIN (${remaining} attempt${remaining > 1 ? "s" : ""} remaining)`,
-        };
+        });
+        return committed ? { success: true } : cancelled;
+    } catch {
+        let result: { success: boolean; error?: string; lockedOut?: boolean } = cancelled;
+        const committed = await commitVaultWrite(generation, async () => {
+            const nextAttempts = await pinStorage.incrementFailedAttempts();
+            const remaining = MAX_PIN_ATTEMPTS - nextAttempts;
+            if (remaining <= 0) {
+                await pinStorage.clearPinData();
+                await pinStorage.resetFailedAttempts();
+                result = {
+                    success: false,
+                    error: "Too many incorrect attempts. PIN disabled. Please unlock with your password.",
+                    lockedOut: true,
+                };
+            } else {
+                result = { success: false, error: `Incorrect PIN (${remaining} attempt${remaining > 1 ? "s" : ""} remaining)` };
+            }
+        });
+        return committed ? result : cancelled;
     }
 };
 
